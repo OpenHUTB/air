@@ -170,7 +170,7 @@ namespace airlib
 
             //update all control inputs
             //for now assuming actuation order is {flap1, flap2, flap3, rotor1thr, rotor1ang, rotor2thr, rotor2ang, ...}
-            vector<real_T> rov_inputs = { 0.0, 0.0, 0.0 };
+            vector<real_T> rov_inputs = { 0.0f, 0.0f, 0.0f };
             //vector<real_T> rov_inputs = { vehicle_api_->getActuation(0), vehicle_api_->getActuation(1), vehicle_api_->getActuation(2) };
             aero_vertex_.setFlapInputs(rov_inputs);
 

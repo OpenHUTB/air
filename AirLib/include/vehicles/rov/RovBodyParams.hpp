@@ -212,11 +212,11 @@ namespace airlib
             // A) Vertical Rotors (r1-r4)
 
             // r1 - front right rotor
-            Vector3r r1_pos(0.1, 0.1, 0.0); //position
-            Vector3r r1_norm(0.0, 0.0, -1.0); //direction (upwards)
-            Vector3r r1_rot(0.0, -1.0, 0.0); //Tilting axis (if it tilts)
+            Vector3r r1_pos(0.1f, 0.1f, 0.0f); //position
+            Vector3r r1_norm(0.0f, 0.0f, -1.0f); //direction (upwards)
+            Vector3r r1_rot(0.0f, -1.0f, 0.0f); //Tilting axis (if it tilts)
             bool r1_fixed = true; //No tilting
-            real_T r1_max = 0.0;
+            real_T r1_max = 0.0f;
             RotorTurningDirection r1_direction = RotorTurningDirection::RotorTurningDirectionCW;
             RotorTiltableParams r1_params = RotorTiltableParams();
             r1_params.rotor_params.calculateMaxThrust();
@@ -224,11 +224,11 @@ namespace airlib
             params.rotor_configs.push_back(r1_config);
 
             //r2 - front left rotor
-            Vector3r r2_pos(0.1, -0.1, 0.f);
-            Vector3r r2_norm(0.f, 0.f, -1.0);
+            Vector3r r2_pos(0.1f, -0.1f, 0.f);
+            Vector3r r2_norm(0.f, 0.f, -1.0f);
             Vector3r r2_rot(0.f, 1.f, 0.f);
             bool r2_fixed = true;
-            real_T r2_max = 0.0;
+            real_T r2_max = 0.0f;
             RotorTurningDirection r2_direction = RotorTurningDirection::RotorTurningDirectionCCW;
             RotorTiltableParams r2_params = RotorTiltableParams();
             r2_params.rotor_params.calculateMaxThrust();
@@ -236,8 +236,8 @@ namespace airlib
             params.rotor_configs.push_back(r2_config);
 
             //r3 - rear left rotor
-            Vector3r r3_pos(-0.1, -0.1, 0.f); //position
-            Vector3r r3_norm(0.f, 0.f, -1.0); //direction (upwards)
+            Vector3r r3_pos(-0.1f, -0.1f, 0.f); //position
+            Vector3r r3_norm(0.f, 0.f, -1.0f); //direction (upwards)
             Vector3r r3_rot(1.f, 0.f, 0.f); //Tilting axis (if it tilts)
             bool r3_fixed = true; //No tilting
             real_T r3_max = 0.f;
@@ -248,8 +248,8 @@ namespace airlib
             params.rotor_configs.push_back(r3_config);
 
             //r4 - rear right rotor
-            Vector3r r4_pos(-0.1, 0.1, 0.f);
-            Vector3r r4_norm(0.f, 0.f, -1.0);
+            Vector3r r4_pos(-0.1f, 0.1f, 0.f);
+            Vector3r r4_norm(0.f, 0.f, -1.0f);
             Vector3r r4_rot(1.f, 0.f, 0.f); //this gets ignored
             bool r4_fixed = true;
             real_T r4_max = 0.f;
@@ -262,8 +262,8 @@ namespace airlib
             //Horizontal rotors   (r5-r6)
 
             //r5 - front right rotor
-            Vector3r r5_pos(0.1, 0.1, 0.f);
-            Vector3r r5_norm(0.5, -0.5, 0.0);
+            Vector3r r5_pos(0.1f, 0.1f, 0.f);
+            Vector3r r5_norm(0.5f, -0.5f, 0.0f);
             Vector3r r5_rot(1.f, 0.f, 0.f); //this gets ignored
             bool r5_fixed = true;
             real_T r5_max = 0.f;
@@ -275,8 +275,8 @@ namespace airlib
             params.rotor_configs.push_back(r5_config);
 
             //r6 - front right rotor
-            Vector3r r6_pos(0.1, -0.1, 0.f);
-            Vector3r r6_norm(0.5, 0.5, 0.0);
+            Vector3r r6_pos(0.1f, -0.1f, 0.f);
+            Vector3r r6_norm(0.5f, 0.5f, 0.0f);
             Vector3r r6_rot(1.f, 0.f, 0.f); //this gets ignored
             bool r6_fixed = true;
             real_T r6_max = 0.f;
@@ -288,8 +288,8 @@ namespace airlib
             params.rotor_configs.push_back(r6_config);
 
             //r7 - front right rotor
-            Vector3r r7_pos(-0.1, -0.1, 0.f);
-            Vector3r r7_norm(-0.5, 0.5, 0.0);
+            Vector3r r7_pos(-0.1f, -0.1f, 0.f);
+            Vector3r r7_norm(-0.5f, 0.5f, 0.0f);
             Vector3r r7_rot(1.f, 0.f, 0.f); //this gets ignored
             bool r7_fixed = true;
             real_T r7_max = 0.f;
@@ -301,8 +301,8 @@ namespace airlib
             params.rotor_configs.push_back(r7_config);
 
             //r8 - front right rotor
-            Vector3r r8_pos(-0.1, 0.1, 0.f);
-            Vector3r r8_norm(-0.5, -0.5, 0.0);
+            Vector3r r8_pos(-0.1f, 0.1f, 0.f);
+            Vector3r r8_norm(-0.5f, -0.5f, 0.0f);
             Vector3r r8_rot(1.f, 0.f, 0.f); //this gets ignored
             bool r8_fixed = true;
             real_T r8_max = 0.f;
@@ -320,7 +320,7 @@ namespace airlib
             params.aero_params = AeroParams(); //Aerodynamics params
 
             //params.off_z = 0.02;                //offset in z direction between the centre of bouyancy COB and centre of mass COM
-            params.off_z = 0.02;
+            params.off_z = 0.02f;
 
             //Hydrodynamic cofeceients
 

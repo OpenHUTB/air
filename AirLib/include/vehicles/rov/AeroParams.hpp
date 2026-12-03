@@ -32,13 +32,13 @@ namespace airlib
             Va = airspeed.norm();
 
             if (airspeed(0) == 0.f) {
-                alpha = VectorMath::sgn(airspeed(2)) * M_PI / 2.0;
+                alpha = static_cast<real_T>(VectorMath::sgn(airspeed(2)) * M_PI / 2.0);
             }
             else {
                 alpha = std::atan2(airspeed(2), airspeed(0));
             }
             if (Va == 0.f) {
-                beta = VectorMath::sgn(airspeed(1)) * M_PI / 2.0;
+                beta = static_cast<real_T>(VectorMath::sgn(airspeed(1)) * M_PI / 2.0);
             }
             else {
                 beta = std::asin(airspeed(1) / Va);
@@ -58,14 +58,14 @@ namespace airlib
         real_T flap_max_angle = 0.0f;
 
         //wing parameters
-        real_T S = 0.0;
-        real_T b = 0.0;
-        real_T c = 0.0;
-        real_T aspect_ratio = 0.0;
-        real_T epsilon = 0.0;
-        real_T alpha0 = 0.0;
-        real_T M = 0.0;
-        real_T e = 0.0;
+        real_T S = 0.0f;
+        real_T b = 0.0f;
+        real_T c = 0.0f;
+        real_T aspect_ratio = 0.0f;
+        real_T epsilon = 0.0f;
+        real_T alpha0 = 0.0f;
+        real_T M = 0.0f;
+        real_T e = 0.0f;
 
         struct AeroCoefficient
         {
@@ -87,12 +87,12 @@ namespace airlib
         };
 
         // //aerodynamic coefficients
-        AeroCoefficient CL{ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
-        AeroCoefficient CD{ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
-        AeroCoefficient CY{ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
-        AeroCoefficient Cl{ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
-        AeroCoefficient Cm{ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
-        AeroCoefficient Cn{ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
+        AeroCoefficient CL{ 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+        AeroCoefficient CD{ 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+        AeroCoefficient CY{ 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+        AeroCoefficient Cl{ 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+        AeroCoefficient Cm{ 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+        AeroCoefficient Cn{ 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
 
         //control mixer
         //This is for mixing of control flap inputs for fixedwing aircraft that don't
