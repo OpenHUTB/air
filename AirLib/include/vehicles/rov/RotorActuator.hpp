@@ -125,7 +125,7 @@ namespace airlib
             output.speed = output.control_signal_filtered * params.max_speed_square;
             output.thrust = output.control_signal_filtered * params.max_thrust;
             //output.torque_scaler = output.control_signal_filtered * params.max_torque * static_cast<int>(turning_direction);
-            output.torque_scaler = output.control_signal_filtered * 0.0 * static_cast<int>(turning_direction);
+            output.torque_scaler = output.control_signal_filtered * 0.0f * static_cast<int>(turning_direction);
             output.turning_direction = turning_direction;
         }
 

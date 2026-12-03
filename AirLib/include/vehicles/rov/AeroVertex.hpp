@@ -54,7 +54,7 @@ namespace airlib
             PhysicsBodyVertex::initialize(Vector3r::Zero(), Vector3r::Zero());
 
             for (uint i = 0; i < 3; ++i) {
-                control_flap_filters_.emplace_back(params_.flap_rise_time, 0.0, 0.0);
+                control_flap_filters_.emplace_back(params_.flap_rise_time, 0.0f, 0.0f);
             }
 
             setOutput();
@@ -162,31 +162,31 @@ namespace airlib
             real_T q_nondim;
             real_T r_nondim;
             if (air_state_.Va > 0.5f) {
-                p_nondim = p * params_.b / (2.0 * air_state_.Va);
-                q_nondim = q * params_.c / (2.0 * air_state_.Va);
-                r_nondim = r * params_.b / (2.0 * air_state_.Va);
+                p_nondim = static_cast<real_T>(p * params_.b / (2.0 * air_state_.Va));
+                q_nondim = static_cast<real_T>(q * params_.c / (2.0 * air_state_.Va));
+                r_nondim = static_cast<real_T>(r * params_.b / (2.0 * air_state_.Va));
             }
             else {
-                p_nondim = 0.0;
-                q_nondim = 0.0;
-                r_nondim = 0.0;
+                p_nondim = 0.0f;
+                q_nondim = 0.0f;
+                r_nondim = 0.0f;
             }
 
             double tmp1 = std::exp(-static_cast<double>(params_.M * (alpha - params_.alpha0))); //these numbers are often too large/small to handle as floats
             double tmp2 = std::exp(static_cast<double>(params_.M * (alpha + params_.alpha0)));
             real_T sigma_a = static_cast<real_T>((1.0 + tmp1 + tmp2) / ((1.0 + tmp1) * (1.0 + tmp2)));
             real_T CL_a = (1.f - sigma_a) * (params_.CL.O + params_.CL.alpha * alpha) + sigma_a * (2.f * VectorMath::sgn(alpha) * sa * sa * ca);
-            real_T CD_a = (1.f - sigma_a) * (params_.CD.p + ((pow((params_.CL.O + params_.CL.alpha * alpha), 2.0)) / (M_PIf * params_.e * params_.aspect_ratio))) + sigma_a * (2.f * VectorMath::sgn(alpha) * sa);
+            real_T CD_a = static_cast<real_T>((1.f - sigma_a) * (params_.CD.p + ((pow((params_.CL.O + params_.CL.alpha * alpha), 2.0)) / (M_PIf * params_.e * params_.aspect_ratio))) + sigma_a * (2.f * VectorMath::sgn(alpha) * sa));
 
             real_T f_lift = qbar * params_.S * (CL_a + params_.CL.q * q_nondim + params_.CL.delta_e * elevator);
             real_T f_drag = qbar * params_.S * (CD_a + params_.CD.q * q_nondim + params_.CD.delta_e * elevator);
 
-            output_force(0) = 0.0;
-            output_force(1) = 0.0;
-            output_force(2) = 0.0;
-            output_torque(0) = 0.0;
-            output_torque(1) = 0.0;
-            output_torque(2) = 0.0;
+            output_force(0) = 0.0f;
+            output_force(1) = 0.0f;
+            output_force(2) = 0.0f;
+            output_torque(0) = 0.0f;
+            output_torque(1) = 0.0f;
+            output_torque(2) = 0.0f;
         }
 
         void setOutput()

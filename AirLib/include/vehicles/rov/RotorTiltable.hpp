@@ -96,7 +96,7 @@ namespace airlib
             }
             // speed isn't being controlled, so set to arbitrary constant value
             if (spin_props) {
-                tilt_output_.rotor_output.speed = tilt_params_.rotor_params.max_speed * 0.7;
+                tilt_output_.rotor_output.speed = static_cast<real_T>(tilt_params_.rotor_params.max_speed * 0.7);
             }
 
             // zero these out since they won't be used to avoid confusion when viewing output
@@ -245,7 +245,7 @@ namespace airlib
 
             output.rotor_output.thrust = T_p;
             //output.rotor_output.torque_scaler = Q_p * static_cast<int>(turn_dir);
-            output.rotor_output.torque_scaler = 0.0;
+            output.rotor_output.torque_scaler = 0.0f;
         }
 
     private: //fields
