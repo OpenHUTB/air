@@ -223,25 +223,25 @@ namespace airlib
             const real_T rho = environment_->getState().air_density;
 
             real_T v_in = p.max_voltage * throttle;
-            real_T a = p.CQ0 * rho * pow(p.prop_diameter, 5) / pow(2 * M_PIf, 2);
+            real_T a = static_cast<real_T>(p.CQ0 * rho * pow(p.prop_diameter, 5) / pow(2 * M_PIf, 2));
 
-            real_T b1 = airspeed_ * p.CQ1 * rho * pow(p.prop_diameter, 4) / (2 * M_PIf);
-            real_T b2 = pow(p.motor_KQ, 2) / p.motor_resistance;
+            real_T b1 = static_cast<real_T>(airspeed_ * p.CQ1 * rho * pow(p.prop_diameter, 4) / (2 * M_PIf));
+            real_T b2 = static_cast<real_T>(pow(p.motor_KQ, 2) / p.motor_resistance);
             real_T b = b1 + b2;
 
-            real_T c1 = pow(airspeed_, 2) * p.CQ2 * rho * pow(p.prop_diameter, 3);
+            real_T c1 = static_cast<real_T>(pow(airspeed_, 2) * p.CQ2 * rho * pow(p.prop_diameter, 3));
             real_T c2 = -v_in * p.motor_KQ / p.motor_resistance;
             real_T c3 = p.motor_KQ * p.no_load_current;
             real_T c = c1 + c2 + c3;
 
-            real_T Omega_op = (-b + sqrt(pow(b, 2) - 4 * a * c)) / (2 * a);
+            real_T Omega_op = static_cast<real_T>((-b + sqrt(pow(b, 2) - 4 * a * c)) / (2 * a));
 
             real_T J_op = 2 * M_PIf * airspeed_ / (Omega_op * p.prop_diameter);
-            real_T CT = p.CT2 * pow(J_op, 2) + p.CT1 * J_op + p.CT0;
-            real_T CQ = p.CQ2 * pow(J_op, 2) + p.CQ1 * J_op + p.CQ0;
+            real_T CT = static_cast<real_T>(p.CT2 * pow(J_op, 2) + p.CT1 * J_op + p.CT0);
+            real_T CQ = static_cast<real_T>(p.CQ2 * pow(J_op, 2) + p.CQ1 * J_op + p.CQ0);
             real_T n = Omega_op / (2 * M_PIf);
-            real_T T_p = rho * pow(n, 2) * pow(p.prop_diameter, 4) * CT;
-            real_T Q_p = rho * pow(n, 2) * pow(p.prop_diameter, 5) * CQ;
+            real_T T_p = static_cast<real_T>(rho * pow(n, 2) * pow(p.prop_diameter, 4) * CT);
+            real_T Q_p = static_cast<real_T>(rho * pow(n, 2) * pow(p.prop_diameter, 5) * CQ);
 
             output.rotor_output.thrust = T_p;
             //output.rotor_output.torque_scaler = Q_p * static_cast<int>(turn_dir);
