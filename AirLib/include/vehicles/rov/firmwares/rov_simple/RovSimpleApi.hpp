@@ -476,7 +476,7 @@ namespace airlib
             params_.rc.allow_api_when_disconnected = vehicle_setting.rc.allow_api_when_disconnected;
             params_.rc.allow_api_always = vehicle_setting.allow_api_always;
 
-            params_.actuator.actuator_count = getActuatorCount();
+            params_.actuator.actuator_count = static_cast<uint16_t>(getActuatorCount());
         }
 
     private:
