@@ -218,7 +218,6 @@ namespace airlib
             //motor model from "Small Unmanned Aircraft: Theory and Practice", supplement
             //see https://uavbook.byu.edu/lib/exe/fetch.php?media=uavbook_supplement.pdf, pg. 8
             const real_T& throttle = output.rotor_output.control_signal_filtered;
-            const RotorTurningDirection& turn_dir = output.rotor_output.turning_direction;
             const RotorTiltableParams& p = tilt_params_;
             const real_T rho = environment_->getState().air_density;
 
@@ -238,10 +237,8 @@ namespace airlib
 
             real_T J_op = 2 * M_PIf * airspeed_ / (Omega_op * p.prop_diameter);
             real_T CT = static_cast<real_T>(p.CT2 * pow(J_op, 2) + p.CT1 * J_op + p.CT0);
-            real_T CQ = static_cast<real_T>(p.CQ2 * pow(J_op, 2) + p.CQ1 * J_op + p.CQ0);
             real_T n = Omega_op / (2 * M_PIf);
             real_T T_p = static_cast<real_T>(rho * pow(n, 2) * pow(p.prop_diameter, 4) * CT);
-            real_T Q_p = static_cast<real_T>(rho * pow(n, 2) * pow(p.prop_diameter, 5) * CQ);
 
             output.rotor_output.thrust = T_p;
             //output.rotor_output.torque_scaler = Q_p * static_cast<int>(turn_dir);

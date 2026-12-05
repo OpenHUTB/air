@@ -612,7 +612,7 @@ namespace airlib
             return GeoPoint(current_state_.global_est.pos.lat, current_state_.global_est.pos.lon, current_state_.global_est.pos.alt);
         }
 
-        virtual void sendTelemetry(float last_interval = -1) override
+        virtual void sendTelemetry(float /*last_interval*/ = -1) override
         {
             if (connection_ == nullptr || mav_vehicle_ == nullptr) {
                 return;

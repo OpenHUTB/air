@@ -141,22 +141,11 @@ namespace airlib
 
             //convert to standard {elevator, aileron, rudder}
             Vector3r flap_angles_standard = params_.aero_control_mixer * flap_angles;
-            real_T elevator = flap_angles_standard(0);
-            real_T aileron = flap_angles_standard(1);
-            real_T rudder = flap_angles_standard(2);
 
             Vector3r angular_vel = kinematics_->getState().twist.angular;
             real_T p = angular_vel(0);
             real_T q = angular_vel(1);
             real_T r = angular_vel(2);
-
-            real_T alpha = air_state_.alpha;
-            real_T beta = air_state_.beta;
-
-            real_T ca = cos(alpha);
-            real_T sa = sin(alpha);
-
-            real_T qbar = 0.5f * air_state_.rho * pow(air_state_.Va, 2.f);
 
             real_T p_nondim;
             real_T q_nondim;
@@ -171,15 +160,6 @@ namespace airlib
                 q_nondim = 0.0f;
                 r_nondim = 0.0f;
             }
-
-            double tmp1 = std::exp(-static_cast<double>(params_.M * (alpha - params_.alpha0))); //these numbers are often too large/small to handle as floats
-            double tmp2 = std::exp(static_cast<double>(params_.M * (alpha + params_.alpha0)));
-            real_T sigma_a = static_cast<real_T>((1.0 + tmp1 + tmp2) / ((1.0 + tmp1) * (1.0 + tmp2)));
-            real_T CL_a = (1.f - sigma_a) * (params_.CL.O + params_.CL.alpha * alpha) + sigma_a * (2.f * VectorMath::sgn(alpha) * sa * sa * ca);
-            real_T CD_a = static_cast<real_T>((1.f - sigma_a) * (params_.CD.p + ((pow((params_.CL.O + params_.CL.alpha * alpha), 2.0)) / (M_PIf * params_.e * params_.aspect_ratio))) + sigma_a * (2.f * VectorMath::sgn(alpha) * sa));
-
-            real_T f_lift = qbar * params_.S * (CL_a + params_.CL.q * q_nondim + params_.CL.delta_e * elevator);
-            real_T f_drag = qbar * params_.S * (CD_a + params_.CD.q * q_nondim + params_.CD.delta_e * elevator);
 
             output_force(0) = 0.0f;
             output_force(1) = 0.0f;
