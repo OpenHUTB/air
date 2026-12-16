@@ -615,7 +615,8 @@ namespace airlib
                 simmode_names.push_back(kSimModeTypeMultirotor);
                 simmode_names.push_back(kSimModeTypeRov);
                 simmode_name = kSimModeTypeMultirotor;
-            } else {
+            }
+            else {
                 simmode_names.clear();
                 simmode_names.push_back(simmode_name);
             }
