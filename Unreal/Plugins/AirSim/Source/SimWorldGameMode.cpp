@@ -322,6 +322,8 @@ void ASimWorldGameMode::BeginPlay()
 
         if (SimMode_)
             SimMode_->startApiServer();
+        if (RovSimMode_)
+            RovSimMode_->startApiServer();
 
         UE_LOG(LogTemp, Log, TEXT("SimWorldGameMode: AirSim bootstrap complete. API server started."));
 
@@ -401,6 +403,8 @@ void ASimWorldGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
     // Stop AirSim API server
     if (SimMode_)
         SimMode_->stopApiServer();
+    if (RovSimMode_)
+        RovSimMode_->stopApiServer();
 
     // Remove help overlay
     if (HelpOverlayWrapper_.IsValid() && GEngine && GEngine->GameViewport) {
@@ -423,6 +427,10 @@ void ASimWorldGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
     if (SimMode_) {
         SimMode_->Destroy();
         SimMode_ = nullptr;
+    }
+    if (RovSimMode_) {
+        RovSimMode_->Destroy();
+        RovSimMode_ = nullptr;
     }
 
     UAirBlueprintLib::OnEndPlay();
@@ -949,13 +957,49 @@ void ASimWorldGameMode::SetUnrealEngineSettings()
 void ASimWorldGameMode::CreateSimMode()
 {
     std::string simmode_name = AirSimSettings::singleton().simmode_name;
+    const auto& simmode_names = AirSimSettings::singleton().simmode_names;
 
     FActorSpawnParameters simmode_spawn_params;
     simmode_spawn_params.SpawnCollisionHandlingOverride =
         ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
+    // Multi-mode (SimMode: "Multirotor+Rov"):
+    // Primary SimMode (SimMode_) = Multirotor (FPS control / HUD / default subwindow binding);
+    // RovSimMode_ = Rov SimMode; the two API servers listen on api_port / rov_api_port.
+    auto contains_mode = [&simmode_names](const char* mode) {
+        for (const auto& m : simmode_names) {
+            if (m == mode)
+                return true;
+        }
+        return false;
+    };
+
+    const bool want_multirotor = contains_mode(AirSimSettings::kSimModeTypeMultirotor) ||
+                                 simmode_name == AirSimSettings::kSimModeTypeMultirotor;
+    const bool want_rov = contains_mode(AirSimSettings::kSimModeTypeRov) ||
+                          simmode_name == AirSimSettings::kSimModeTypeRov;
+
+    // Dual mode: primary = Multirotor, secondary = Rov
+    if (want_multirotor && want_rov && simmode_names.size() > 1) {
+        UE_LOG(LogTemp, Log, TEXT("SimWorldGameMode: Dual SimMode (Multirotor + Rov) requested."));
+        // Create Rov (secondary) first, then Multirotor (primary): the ASimModeBase
+        // constructor points the static SIMMODE to the last constructed SimMode, so
+        // constructing the primary last keeps getSimMode() pointing at the drone SimMode.
+        RovSimMode_ = GetWorld()->SpawnActor<ASimModeWorldRov>(
+            FVector::ZeroVector, FRotator::ZeroRotator, simmode_spawn_params);
+        SimMode_ = GetWorld()->SpawnActor<ASimModeWorldMultiRotor>(
+            FVector::ZeroVector, FRotator::ZeroRotator, simmode_spawn_params);
+        // In dual mode ROV must not take over the primary viewport HUD (primary HUD is
+        // the drone SimHUDWidget); disable its status HUD.
+        if (RovSimMode_) {
+            if (ASimModeWorldRov* RovMode = Cast<ASimModeWorldRov>(RovSimMode_))
+                RovMode->bSpawnStatusHUD = false;
+        }
+        return;
+    }
+
     // Spawn at origin — used for global NED transforms
-    if (simmode_name == AirSimSettings::kSimModeTypeMultirotor)
+    if (want_multirotor)
         SimMode_ = GetWorld()->SpawnActor<ASimModeWorldMultiRotor>(
             FVector::ZeroVector, FRotator::ZeroRotator, simmode_spawn_params);
     else if (simmode_name == AirSimSettings::kSimModeTypeCar)
@@ -964,7 +1008,7 @@ void ASimWorldGameMode::CreateSimMode()
     else if (simmode_name == AirSimSettings::kSimModeTypeComputerVision)
         SimMode_ = GetWorld()->SpawnActor<ASimModeComputerVision>(
             FVector::ZeroVector, FRotator::ZeroRotator, simmode_spawn_params);
-    else if (simmode_name == AirSimSettings::kSimModeTypeRov)
+    else if (want_rov)
         SimMode_ = GetWorld()->SpawnActor<ASimModeWorldRov>(
             FVector::ZeroVector, FRotator::ZeroRotator, simmode_spawn_params);
     else {
