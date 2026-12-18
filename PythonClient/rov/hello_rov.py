@@ -1,11 +1,38 @@
+"""
+Connect to the AirSim ROV, query its state/sensors and run a short motion test.
+
+Single ROV mode (SimMode = "Rov"): the ROV API server listens on the default
+port 41451, so no extra arguments are needed:
+
+    python hello_rov.py
+
+Dual SimMode (SimMode = "Multirotor+Rov", see docs/dual_simmode.md): the drone
+API server keeps 41451 while the ROV API server listens on RovApiServerPort
+(41452 in docs/dual_simmode_example.json). Pass --port 41452:
+
+    python hello_rov.py --port 41452
+
+(Connecting a RovClient to 41451 in dual mode reaches the drone server and
+fails with: rpclib: server could not find function 'getRovState'.)
+"""
+import argparse
 import setup_path
 import airsim
 import time
 import pprint
 
+
 def main():
+    parser = argparse.ArgumentParser(description="AirSim ROV hello example")
+    parser.add_argument('--host', default='127.0.0.1',
+                        help='IP of the AirSim simulator (default: 127.0.0.1)')
+    parser.add_argument('--port', type=int, default=41451,
+                        help='ROV API port: 41451 for single ROV mode (default), '
+                             '41452 (RovApiServerPort) for Multirotor+Rov dual mode')
+    args = parser.parse_args()
+
     # Connect to the AirSim simulator (ROV)
-    client = airsim.RovClient()
+    client = airsim.RovClient(ip=args.host, port=args.port)
     print("Connecting to AirSim ROV...")
     client.confirmConnection()
     client.enableApiControl(True)
