@@ -95,6 +95,10 @@ private:
     UPROPERTY()
     ASimModeBase* SimMode_;
 
+    // ROV SimMode in dual mode (SimMode: "Multirotor+Rov"); nullptr in single mode.
+    UPROPERTY()
+    ASimModeBase* RovSimMode_ = nullptr;
+
     APIPCamera* SubwindowCameras_[AirSimSettings::kSubwindowCount];
 
     // ---- FPS Drone Control State ----

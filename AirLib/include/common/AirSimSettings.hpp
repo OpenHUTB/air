@@ -45,6 +45,8 @@ namespace airlib
         static constexpr char const* kSimModeTypeCar = "Car";
         static constexpr char const* kSimModeTypeComputerVision = "ComputerVision";
         static constexpr char const* kSimModeTypeRov = "Rov";
+        // Composite SimMode: dual mode (Multirotor + ROV in one process), equivalent to SimModes: ["Multirotor", "Rov"].
+        static constexpr char const* kSimModeTypeMultirotorAndRov = "Multirotor+Rov";
 
         struct SubwindowSetting
         {
@@ -401,7 +403,13 @@ namespace airlib
         bool enable_rpc = true;
         std::string api_server_address = "";
         int api_port = RpcLibPort;
+        // ROV API server port in dual mode (Multirotor + Rov); single Rov mode still uses api_port.
+        int rov_api_port = RpcLibPort + 1;
         std::string physics_engine_name = "";
+
+        // All SimMode type names. Single mode is {simmode_name}; the composite value
+        // "Multirotor+Rov" requests dual mode (first entry is the primary mode).
+        std::vector<std::string> simmode_names;
 
         std::string clock_type = "";
         float clock_speed = 1.0f;
@@ -597,6 +605,20 @@ namespace airlib
                     simmode_name = simmode_getter();
                 else
                     throw std::invalid_argument("simmode_name is not expected empty in SimModeBase");
+            }
+
+            // Composite value "Multirotor+Rov" (kSimModeTypeMultirotorAndRov) expands to the
+            // multi-mode list, and simmode_name is normalized to primary mode "Multirotor"
+            // so existing single-mode logic can be reused unchanged.
+            if (simmode_name == kSimModeTypeMultirotorAndRov) {
+                simmode_names.clear();
+                simmode_names.push_back(kSimModeTypeMultirotor);
+                simmode_names.push_back(kSimModeTypeRov);
+                simmode_name = kSimModeTypeMultirotor;
+            }
+            else {
+                simmode_names.clear();
+                simmode_names.push_back(simmode_name);
             }
 
             physics_engine_name = settings_json.getString("PhysicsEngineName", "");
@@ -1174,6 +1196,7 @@ namespace airlib
             //don't work
             api_server_address = settings_json.getString("LocalHostIp", "");
             api_port = settings_json.getInt("ApiServerPort", RpcLibPort);
+            rov_api_port = settings_json.getInt("RovApiServerPort", RpcLibPort + 1);
             is_record_ui_visible = settings_json.getBool("RecordUIVisible", true);
             engine_sound = settings_json.getBool("EngineSound", false);
             enable_rpc = settings_json.getBool("EnableRpc", enable_rpc);

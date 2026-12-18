@@ -42,8 +42,12 @@ void ASimModeWorldRov::BeginPlay()
         UE_LOG(LogTemp, Log, TEXT("[RovScene] 障碍物场已生成：%s"), Field ? TEXT("成功") : TEXT("失败"));
     }
 
-    // 实时状态面板 + 力/速度向量（3.4 / 7.3.1）
-    if (bSpawnStatusHUD && GetWorld()) {
+    // Status HUD + force/velocity vectors (3.4 / 7.3.1).
+    // In dual mode (SimMode: "Multirotor+Rov") the ROV uses its own API server and
+    // physics/rendering unchanged, but the primary viewport HUD belongs to the primary
+    // (Multirotor) SimMode's SimHUDWidget; skip RovStatusHUD to avoid stealing it.
+    const bool is_dual_mode = getSettings().simmode_names.size() > 1;
+    if (bSpawnStatusHUD && !is_dual_mode && GetWorld()) {
         if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) {
             PC->ClientSetHUD(ARovStatusHUD::StaticClass());
             UE_LOG(LogTemp, Log, TEXT("[RovScene] 实时状态面板已启用"));
@@ -137,9 +141,17 @@ std::unique_ptr<msr::airlib::ApiServerBase> ASimModeWorldRov::createApiServer() 
 #ifdef AIRLIB_NO_RPC
     return ASimModeBase::createApiServer();
 #else
-    UE_LOG(LogTemp, Log, TEXT("SimModeWorldRov: Api server started on port %d"), getSettings().api_port);
+    // In dual mode (SimMode: "Multirotor+Rov") the ROV uses the dedicated port rov_api_port
+    // to avoid colliding with the primary Multirotor API server (api_port, default 41451);
+    // single Rov mode keeps using api_port (behavior identical to the existing version).
+    const auto& settings = getSettings();
+    int rov_port = settings.api_port;
+    if (settings.simmode_names.size() > 1) {
+        rov_port = settings.rov_api_port;
+    }
+    UE_LOG(LogTemp, Log, TEXT("SimModeWorldRov: Api server started on port %d"), rov_port);
     return std::unique_ptr<msr::airlib::ApiServerBase>(new msr::airlib::RovRpcLibServer(
-        getApiProvider(), getSettings().api_server_address, getSettings().api_port));
+        getApiProvider(), settings.api_server_address, rov_port));
 #endif
 }
 
