@@ -5,7 +5,7 @@
 #include "SensorFusionSubsystem.h"
 
 #include "Engine/World.h"
-#include "Engine/Engine.h"   // GEngine, bUseFixedFrameRate, FixedFrameRate
+#include "Engine/Engine.h" // GEngine, bUseFixedFrameRate, FixedFrameRate
 #include "HAL/PlatformFileManager.h"
 #include "HAL/FileManager.h"
 #include "Misc/Paths.h"
@@ -18,10 +18,10 @@
 #include "common/SteppableClock.hpp"
 #include "common/common_utils/Utils.hpp"
 
-#include "zmq.h"                         // libzmq 4.3.6 (URLab third_party)
-#include "SensorFusionWaterPressure.h"   // Round 4 U5: new sensor (plug-in)
+#include "zmq.h" // libzmq 4.3.6 (URLab third_party)
+#include "SensorFusionWaterPressure.h" // Round 4 U5: new sensor (plug-in)
 
-#include "EngineUtils.h"                 // TActorIterator
+#include "EngineUtils.h" // TActorIterator
 #include "api/ApiProvider.hpp"
 #include "api/VehicleApiBase.hpp"
 #include "api/VehicleSimApiBase.hpp"
@@ -49,54 +49,54 @@
 // follows T_sim (rate 1.0), not the 2x SteppableClock rate.
 namespace
 {
-    class FUnifiedAirSimClock : public msr::airlib::ClockBase
+class FUnifiedAirSimClock : public msr::airlib::ClockBase
+{
+public:
+    explicit FUnifiedAirSimClock(msr::airlib::TTimePoint startNanos)
+        : start_(startNanos)
     {
-    public:
-        explicit FUnifiedAirSimClock(msr::airlib::TTimePoint startNanos)
-            : start_(startNanos)
-        {
-            base_.store(startNanos);
-            wall_.store(msr::airlib::Utils::getTimeSinceEpochNanos());
-        }
-        msr::airlib::TTimePoint nowNanos() const override
-        {
-            const msr::airlib::TTimePoint w = msr::airlib::Utils::getTimeSinceEpochNanos();
-            const msr::airlib::TTimePoint wb = wall_.load();
-            const msr::airlib::TTimePoint b = base_.load();
-            return (w > wb) ? (b + (w - wb)) : b;
-        }
-        msr::airlib::TTimePoint getStart() const override { return start_; }
-        // The async physics loop calls step() every iteration; the unified clock
-        // is driven by SetAnchor() from the UE frame callback instead, so step()
-        // must not advance time.
-        msr::airlib::TTimePoint step() override { return nowNanos(); }
-        msr::airlib::TTimePoint stepBy(msr::airlib::TTimeDelta) override { return nowNanos(); }
-        void SetAnchor(msr::airlib::TTimePoint nanos, msr::airlib::TTimePoint wallNow)
-        {
-            base_.store(nanos);
-            wall_.store(wallNow);
-        }
+        base_.store(startNanos);
+        wall_.store(msr::airlib::Utils::getTimeSinceEpochNanos());
+    }
+    msr::airlib::TTimePoint nowNanos() const override
+    {
+        const msr::airlib::TTimePoint w = msr::airlib::Utils::getTimeSinceEpochNanos();
+        const msr::airlib::TTimePoint wb = wall_.load();
+        const msr::airlib::TTimePoint b = base_.load();
+        return (w > wb) ? (b + (w - wb)) : b;
+    }
+    msr::airlib::TTimePoint getStart() const override { return start_; }
+    // The async physics loop calls step() every iteration; the unified clock
+    // is driven by SetAnchor() from the UE frame callback instead, so step()
+    // must not advance time.
+    msr::airlib::TTimePoint step() override { return nowNanos(); }
+    msr::airlib::TTimePoint stepBy(msr::airlib::TTimeDelta) override { return nowNanos(); }
+    void SetAnchor(msr::airlib::TTimePoint nanos, msr::airlib::TTimePoint wallNow)
+    {
+        base_.store(nanos);
+        wall_.store(wallNow);
+    }
 
-    private:
-        std::atomic<msr::airlib::TTimePoint> base_;
-        std::atomic<msr::airlib::TTimePoint> wall_;
-        msr::airlib::TTimePoint start_;
-    };
+private:
+    std::atomic<msr::airlib::TTimePoint> base_;
+    std::atomic<msr::airlib::TTimePoint> wall_;
+    msr::airlib::TTimePoint start_;
+};
 
-    std::shared_ptr<FUnifiedAirSimClock> GUnifiedAirClock;
+std::shared_ptr<FUnifiedAirSimClock> GUnifiedAirClock;
 }
 
 // ---- Round 4: plug-in sensors registered via RegisterSensorInstance ----
 namespace
 {
-    struct FPluginSensorEntry
-    {
-        FString Name;
-        int32 Domain = 0;
-        USensorFusionSubsystem::ESensorType Type = USensorFusionSubsystem::Sensor_Generic;
-        TSharedPtr<ISensorFusionSensor> Sensor;
-    };
-    TArray<FPluginSensorEntry> GPluginSensors;
+struct FPluginSensorEntry
+{
+    FString Name;
+    int32 Domain = 0;
+    USensorFusionSubsystem::ESensorType Type = USensorFusionSubsystem::Sensor_Generic;
+    TSharedPtr<ISensorFusionSensor> Sensor;
+};
+TArray<FPluginSensorEntry> GPluginSensors;
 }
 
 // Carla (available because AirSim module links Carla; include paths provided by
@@ -113,15 +113,12 @@ void USensorFusionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     Super::Initialize(Collection);
 
     UWorld* World = GetWorld();
-    if (World == nullptr)
-    {
+    if (World == nullptr) {
         UE_LOG(LogTemp, Warning, TEXT("SensorFusionSubsystem: no world, disabled"));
         return;
     }
-    if (World->WorldType != EWorldType::Game && World->WorldType != EWorldType::PIE)
-    {
-        UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: world type %d, skip (editor preview)"),
-            (int32)World->WorldType);
+    if (World->WorldType != EWorldType::Game && World->WorldType != EWorldType::PIE) {
+        UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: world type %d, skip (editor preview)"), (int32)World->WorldType);
         return;
     }
 
@@ -143,14 +140,12 @@ bool USensorFusionSubsystem::TryEnableFromSettings()
     // Read settings switch: "SensorFusion" block from loaded settings JSON.
     const msr::airlib::Settings& S = msr::airlib::Settings::singleton();
     msr::airlib::Settings SF;
-    if (!S.getChild("SensorFusion", SF))
-    {
+    if (!S.getChild("SensorFusion", SF)) {
         UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: no 'SensorFusion' settings block, disabled"));
         return false;
     }
     bEnabled = SF.getBool("Enabled", false);
-    if (!bEnabled)
-    {
+    if (!bEnabled) {
         UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: 'SensorFusion.Enabled'=false, disabled (baseline unchanged)"));
         return false;
     }
@@ -168,44 +163,36 @@ bool USensorFusionSubsystem::TryEnableFromSettings()
     //   UnrealEngine.cpp:2100-2125 (fixed frame rate in the real-time branch),
     //   2207-2236 (SetCurrentTime+SetDeltaTime).
     ClockMode = FString(SF.getString("ClockMode", "realtime").c_str()).ToLower();
-    if (ClockMode == TEXT("fixed"))
-    {
-        if (GEngine != nullptr)
-        {
+    if (ClockMode == TEXT("fixed")) {
+        if (GEngine != nullptr) {
             GEngine->bUseFixedFrameRate = true;
             GEngine->FixedFrameRate = (float)FixedStepHz;
             bFixedStepApplied = true;
         }
-        else
-        {
+        else {
             UE_LOG(LogTemp, Error, TEXT("SensorFusionSubsystem: GEngine null, fixed-frame-rate not applied"));
         }
-        UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: enabled, clock mode=fixed, fixed frame rate %d Hz (%.6f s)"),
-            FixedStepHz, 1.0f / (float)FixedStepHz);
+        UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: enabled, clock mode=fixed, fixed frame rate %d Hz (%.6f s)"), FixedStepHz, 1.0f / (float)FixedStepHz);
     }
-    else
-    {
+    else {
         ClockMode = TEXT("realtime");
         UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: enabled, clock mode=realtime (T_sim follows real DeltaSeconds, no frame-rate setting touched)"));
     }
 
     // ---- 2. Log file ----
-    if (LogPathSetting.IsEmpty())
-    {
+    if (LogPathSetting.IsEmpty()) {
         // default: <Project>/Saved/Logs/SensorFusion_<UTC timestamp>.csv
         FString LogsDir = FPaths::ProjectSavedDir() / TEXT("Logs");
         IFileManager::Get().MakeDirectory(*LogsDir, true);
         FString Stamp = FDateTime::UtcNow().ToString(TEXT("%Y%m%d_%H%M%S"));
         LogPath = LogsDir / FString::Printf(TEXT("SensorFusion_%s.csv"), *Stamp);
     }
-    else
-    {
+    else {
         LogPath = LogPathSetting;
     }
 
     LogFile = IFileManager::Get().CreateFileWriter(*LogPath, EFileWrite::FILEWRITE_AllowRead);
-    if (LogFile == nullptr)
-    {
+    if (LogFile == nullptr) {
         UE_LOG(LogTemp, Error, TEXT("SensorFusionSubsystem: cannot open log file %s"), *LogPath);
         return false;
     }
@@ -215,8 +202,7 @@ bool USensorFusionSubsystem::TryEnableFromSettings()
     // Optional unified-sample JSONL stream (Round 2 "socket" payload evidence).
     FString SamplePath = LogPath + TEXT(".samples.jsonl");
     SampleFile = IFileManager::Get().CreateFileWriter(*SamplePath, EFileWrite::FILEWRITE_AllowRead);
-    if (SampleFile == nullptr)
-    {
+    if (SampleFile == nullptr) {
         UE_LOG(LogTemp, Warning, TEXT("SensorFusionSubsystem: cannot open sample file %s (continuing)"), *SamplePath);
     }
 
@@ -224,8 +210,7 @@ bool USensorFusionSubsystem::TryEnableFromSettings()
     // "SensorFusion": { "FakeSensor": true } auto-registers a simulated sensor
     // that advances +1.0 per frame, proving the registration -> unified stream
     // path works end to end. Registration failure must not disable the subsystem.
-    if (SF.getBool("FakeSensor", false))
-    {
+    if (SF.getBool("FakeSensor", false)) {
         RegisterFakeSensor(TEXT("fake_sensor"));
     }
 
@@ -234,12 +219,10 @@ bool USensorFusionSubsystem::TryEnableFromSettings()
     // taken over so their time follows the unified clock T_sim.
     // false => no takeover (baseline domain clock rates: AirSim ~2x wall, MuJoCo ~0.995x).
     bClockTakeover = SF.getBool("ClockTakeover", true);
-    if (bClockTakeover)
-    {
+    if (bClockTakeover) {
         // AirSim: replace the ClockFactory singleton clock with our T_sim-anchored clock.
         msr::airlib::ClockBase* cur = msr::airlib::ClockFactory::get();
-        if (cur != nullptr)
-        {
+        if (cur != nullptr) {
             const msr::airlib::TTimePoint nowNs = cur->nowNanos();
             AirClockBaseNanos = (double)nowNs;
             AirClockSimAtTakeover = SimTime;
@@ -247,34 +230,28 @@ bool USensorFusionSubsystem::TryEnableFromSettings()
             GUnifiedAirClock = clk;
             msr::airlib::ClockFactory::get(clk);
             bClockTakeoverActive = true;
-            UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: AirSim clock takeover installed (base=%.3f s)"),
-                AirClockBaseNanos / 1e9);
+            UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: AirSim clock takeover installed (base=%.3f s)"), AirClockBaseNanos / 1e9);
         }
-        else
-        {
+        else {
             UE_LOG(LogTemp, Warning, TEXT("SensorFusionSubsystem: AirSim clock takeover skipped (no clock)"));
         }
 
         // MuJoCo: remember the original timestep; the per-frame callback adjusts it
         // adaptively so that MuJoCo Data->time advances at the T_sim rate.
         AAMjManager* Mgr = AAMjManager::GetManager();
-        if (Mgr != nullptr && Mgr->PhysicsEngine != nullptr)
-        {
+        if (Mgr != nullptr && Mgr->PhysicsEngine != nullptr) {
             mjModel* Model = Mgr->PhysicsEngine->GetModel();
             mjData* Data = Mgr->PhysicsEngine->GetData();
-            if (Model != nullptr && Data != nullptr)
-            {
+            if (Model != nullptr && Data != nullptr) {
                 PrevMjTimestep = (double)Model->opt.timestep;
                 MjAnchorTime = (double)Data->time;
                 MjAnchorT = SimTime;
                 bMjTakeoverActive = true;
-                UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: MuJoCo timestep takeover installed (orig dt=%.6f s)"),
-                    PrevMjTimestep);
+                UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: MuJoCo timestep takeover installed (orig dt=%.6f s)"), PrevMjTimestep);
             }
         }
     }
-    else
-    {
+    else {
         UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: clock takeover OFF (baseline domain clock rates)"));
     }
 
@@ -285,18 +262,15 @@ bool USensorFusionSubsystem::TryEnableFromSettings()
 
     // U5 "socket" validation: the new water-pressure sensor (reserved enum 201)
     // is attached through the plug-in registry only — no outlet/framework change.
-    if (SF.getBool("WaterPressure", true))
-    {
-        RegisterSensorInstance(TEXT("water_pressure"), 2, Sensor_Reserved_WaterPressure,
-            MakeShared<FSensorFusionWaterPressureSensor>());
+    if (SF.getBool("WaterPressure", true)) {
+        RegisterSensorInstance(TEXT("water_pressure"), 2, Sensor_Reserved_WaterPressure, MakeShared<FSensorFusionWaterPressureSensor>());
     }
 
     // ---- 5. Round 3: four-domain collectors (settings switches) ----
     bCollectCarla = SF.getBool("CollectCarla", true);
     bCollectAirSim = SF.getBool("CollectAirSim", true);
     bCollectMujoco = SF.getBool("CollectMujoco", true);
-    UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: collectors carla=%d airsim=%d mujoco=%d holoocean=unavailable"),
-        bCollectCarla ? 1 : 0, bCollectAirSim ? 1 : 0, bCollectMujoco ? 1 : 0);
+    UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: collectors carla=%d airsim=%d mujoco=%d holoocean=unavailable"), bCollectCarla ? 1 : 0, bCollectAirSim ? 1 : 0, bCollectMujoco ? 1 : 0);
 
     UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: enabled, logging to %s"), *LogPath);
     return true;
@@ -304,20 +278,17 @@ bool USensorFusionSubsystem::TryEnableFromSettings()
 
 void USensorFusionSubsystem::Deinitialize()
 {
-    if (PostActorTickHandle.IsValid())
-    {
+    if (PostActorTickHandle.IsValid()) {
         FWorldDelegates::OnWorldPostActorTick.Remove(PostActorTickHandle);
         PostActorTickHandle.Reset();
     }
 
-    if (LogFile != nullptr)
-    {
+    if (LogFile != nullptr) {
         LogFile->Flush();
         delete LogFile;
         LogFile = nullptr;
     }
-    if (SampleFile != nullptr)
-    {
+    if (SampleFile != nullptr) {
         SampleFile->Flush();
         delete SampleFile;
         SampleFile = nullptr;
@@ -328,8 +299,7 @@ void USensorFusionSubsystem::Deinitialize()
     GPluginSensors.Reset();
 
     // Only restore frame-rate settings if this subsystem applied them.
-    if (bFixedStepApplied)
-    {
+    if (bFixedStepApplied) {
         if (GEngine != nullptr)
             GEngine->bUseFixedFrameRate = false;
         bFixedStepApplied = false;
@@ -337,10 +307,8 @@ void USensorFusionSubsystem::Deinitialize()
 
     // Restore clock takeover (Round 3): back to SteppableClock (20 ms default step)
     // and the original MuJoCo timestep.
-    if (bClockTakeoverActive)
-    {
-        if (GUnifiedAirClock)
-        {
+    if (bClockTakeoverActive) {
+        if (GUnifiedAirClock) {
             const msr::airlib::TTimePoint nowNs = GUnifiedAirClock->nowNanos();
             msr::airlib::ClockFactory::get(std::make_shared<msr::airlib::SteppableClock>(
                 msr::airlib::SteppableClock::DefaultStepSize, nowNs));
@@ -348,11 +316,9 @@ void USensorFusionSubsystem::Deinitialize()
         }
         bClockTakeoverActive = false;
     }
-    if (bMjTakeoverActive)
-    {
+    if (bMjTakeoverActive) {
         AAMjManager* Mgr = AAMjManager::GetManager();
-        if (Mgr != nullptr && Mgr->PhysicsEngine != nullptr)
-        {
+        if (Mgr != nullptr && Mgr->PhysicsEngine != nullptr) {
             mjModel* Model = Mgr->PhysicsEngine->GetModel();
             if (Model != nullptr && PrevMjTimestep > 0.0)
                 Model->opt.timestep = (mjtNum)PrevMjTimestep;
@@ -371,8 +337,7 @@ void USensorFusionSubsystem::OnWorldPostActorTick(UWorld* World, ELevelTick Tick
         return;
 
     // Lazy enable on first frame: settings are parsed after subsystem Initialize.
-    if (!bEnabled)
-    {
+    if (!bEnabled) {
         if (!TryEnableFromSettings())
             return;
     }
@@ -393,45 +358,36 @@ void USensorFusionSubsystem::OnWorldPostActorTick(UWorld* World, ELevelTick Tick
     //    otherwise makes T_sim fall behind the wall clock and causes the AirSim
     //    clock anchor to jump backwards (negative physics dt => NaN).
     //  - clock mode "fixed": DeltaSeconds = 1/FixedFrameRate (constant 20ms).
-    if (ClockMode == TEXT("fixed"))
-    {
+    if (ClockMode == TEXT("fixed")) {
         SimTime += (double)DeltaSeconds;
     }
-    else
-    {
+    else {
         SimTime = FPlatformTime::Seconds() - WallStart;
     }
 
     // ---- Clock takeover updates (Round 3) ----
     // AirSim: re-anchor the unified AirSim clock to T_sim at this frame end.
-    if (bClockTakeoverActive && GUnifiedAirClock)
-    {
+    if (bClockTakeoverActive && GUnifiedAirClock) {
         const double targetNs = AirClockBaseNanos + (SimTime - AirClockSimAtTakeover) * 1e9;
         const msr::airlib::TTimePoint curNs = GUnifiedAirClock->nowNanos();
-        if (targetNs >= (double)curNs)
-        {
+        if (targetNs >= (double)curNs) {
             GUnifiedAirClock->SetAnchor((msr::airlib::TTimePoint)targetNs,
-                msr::airlib::Utils::getTimeSinceEpochNanos());
+                                        msr::airlib::Utils::getTimeSinceEpochNanos());
         }
     }
     // MuJoCo: adaptively adjust m_model->opt.timestep so Data->time advances at the
     // T_sim rate (MuJoCo is real-time paced but its mj_step can't always keep the
     // 2ms target, measured ~0.995x). Adjusted every ~0.5 s of T_sim, clamped +-5%.
-    if (bMjTakeoverActive)
-    {
+    if (bMjTakeoverActive) {
         AAMjManager* Mgr = AAMjManager::GetManager();
-        if (Mgr != nullptr && Mgr->PhysicsEngine != nullptr)
-        {
+        if (Mgr != nullptr && Mgr->PhysicsEngine != nullptr) {
             mjModel* Model = Mgr->PhysicsEngine->GetModel();
             mjData* Data = Mgr->PhysicsEngine->GetData();
-            if (Model != nullptr && Data != nullptr && PrevMjTimestep > 0.0)
-            {
+            if (Model != nullptr && Data != nullptr && PrevMjTimestep > 0.0) {
                 const double dT = SimTime - MjAnchorT;
-                if (dT >= 0.5)
-                {
+                if (dT >= 0.5) {
                     const double dMj = (double)Data->time - MjAnchorTime;
-                    if (dMj > 1e-6)
-                    {
+                    if (dMj > 1e-6) {
                         const double r = dMj / dT; // MuJoCo rate vs T_sim
                         const double offset = (double)Data->time - SimTime; // <0: behind T_sim
                         // Rate correction + gentle offset recovery: close the gap that
@@ -459,8 +415,7 @@ void USensorFusionSubsystem::OnWorldPostActorTick(UWorld* World, ELevelTick Tick
 
     // ---- Fake sensor (Round 2 socket validation) ----
     // Known deterministic pattern: advances 1.0 per frame (i.e. 50.0/s at 50 Hz).
-    if (bFakeSensorRegistered)
-    {
+    if (bFakeSensorRegistered) {
         FakeSensorValue += 1.0f;
 
         // Emit a full UnifiedSample (JSON line) to prove the "socket" payload is
@@ -471,8 +426,12 @@ void USensorFusionSubsystem::OnWorldPostActorTick(UWorld* World, ELevelTick Tick
         S.Domain = 2; // MuJoCo-domain placeholder (same as registration domain)
         S.SensorType = Sensor_Generic;
         S.SourceTime = Mj.Valid ? Mj.SourceTime : -1.0;
-        S.PosX = RovX; S.PosY = RovY; S.PosZ = RovZ;
-        S.Roll = 0.f; S.Pitch = 0.f; S.Yaw = 0.f;
+        S.PosX = RovX;
+        S.PosY = RovY;
+        S.PosZ = RovZ;
+        S.Roll = 0.f;
+        S.Pitch = 0.f;
+        S.Yaw = 0.f;
         S.Value = FakeSensorValue;
         S.Valid = true;
 
@@ -482,13 +441,7 @@ void USensorFusionSubsystem::OnWorldPostActorTick(UWorld* World, ELevelTick Tick
     }
 
     // ---- Write one CSV line ----
-    WriteCsvLine(SimTime, GlobalFrame,
-        Carla.Valid ? Carla.SourceTime : -1.0,
-        Air.Valid ? Air.SourceTime : -1.0,
-        Mj.Valid ? Mj.SourceTime : -1.0,
-        RovX, RovY, RovZ,
-        bFakeSensorRegistered ? FakeSensorValue : 0.f,
-        FPlatformTime::Seconds() - WallStart);
+    WriteCsvLine(SimTime, GlobalFrame, Carla.Valid ? Carla.SourceTime : -1.0, Air.Valid ? Air.SourceTime : -1.0, Mj.Valid ? Mj.SourceTime : -1.0, RovX, RovY, RovZ, bFakeSensorRegistered ? FakeSensorValue : 0.f, FPlatformTime::Seconds() - WallStart);
 
     // ---- Round 3: four-domain collectors -> unified FUnifiedSample stream ----
     CollectCarlaSamples(GlobalFrame, SimTime, Carla.Valid ? Carla.SourceTime : -1.0);
@@ -497,13 +450,11 @@ void USensorFusionSubsystem::OnWorldPostActorTick(UWorld* World, ELevelTick Tick
     CollectRovSensorSamples(GlobalFrame, SimTime, Mj.Valid ? Mj.SourceTime : -1.0);
 
     // ---- Round 4 (U5): plug-in sensor samples (registered via RegisterSensorInstance) ----
-    for (const FPluginSensorEntry& E : GPluginSensors)
-    {
+    for (const FPluginSensorEntry& E : GPluginSensors) {
         if (!E.Sensor.IsValid())
             continue;
         FUnifiedSample S;
-        if (E.Sensor->Sample(S))
-        {
+        if (E.Sensor->Sample(S)) {
             S.Frame = GlobalFrame;
             S.TSim = SimTime;
             S.Domain = E.Domain;
@@ -511,11 +462,9 @@ void USensorFusionSubsystem::OnWorldPostActorTick(UWorld* World, ELevelTick Tick
             EmitUnifiedSample(S);
         }
     }
-    if (!bHoloOceanLogged)
-    {
+    if (!bHoloOceanLogged) {
         bHoloOceanLogged = true;
-        UE_LOG(LogTemp, Warning,
-            TEXT("SensorFusionSubsystem: HoloOcean collector unavailable (plugin not enabled, no Content/scenario JSON); using local C++ depth sensor (domain 2) as alternative"));
+        UE_LOG(LogTemp, Warning, TEXT("SensorFusionSubsystem: HoloOcean collector unavailable (plugin not enabled, no Content/scenario JSON); using local C++ depth sensor (domain 2) as alternative"));
     }
 }
 
@@ -548,9 +497,8 @@ USensorFusionSubsystem::FDomainSample USensorFusionSubsystem::SampleCarla()
     FDomainSample S;
     uint64 F = 0;
     double T = 0.0;
-    if (TryGetCarlaFrameAndTime(F, T))
-    {
-        S.SourceTime = T;   // simulation seconds since episode start
+    if (TryGetCarlaFrameAndTime(F, T)) {
+        S.SourceTime = T; // simulation seconds since episode start
         S.Valid = true;
     }
     return S;
@@ -562,8 +510,7 @@ USensorFusionSubsystem::FDomainSample USensorFusionSubsystem::SampleAirSim()
     // All SimModes share the singleton ClockFactory. If no SimMode has set up a
     // custom clock yet, ClockFactory::get() returns the default ScalableClock
     // (real-time wall clock). Either way nowNanos() is safe to call.
-    if (msr::airlib::ClockFactory::get() != nullptr)
-    {
+    if (msr::airlib::ClockFactory::get() != nullptr) {
         const uint64 Nano = msr::airlib::ClockFactory::get()->nowNanos();
         S.SourceTime = (double)Nano / 1e9; // seconds
         S.Valid = true;
@@ -589,15 +536,11 @@ USensorFusionSubsystem::FDomainSample USensorFusionSubsystem::SampleMujoco(float
     // ROV body: match by name suffix "rov" (same convention as RovMuJoCoBridge.cpp:119).
     // Cache the body id on first resolution; fall back to body 0 if not found.
     const mjModel* Model = Mgr->PhysicsEngine->GetModel();
-    if (RovBodyId < 0)
-    {
-        if (Model != nullptr && Model->names != nullptr && Model->name_bodyadr != nullptr)
-        {
-            for (int32 i = 0; i < Model->nbody; ++i)
-            {
+    if (RovBodyId < 0) {
+        if (Model != nullptr && Model->names != nullptr && Model->name_bodyadr != nullptr) {
+            for (int32 i = 0; i < Model->nbody; ++i) {
                 const char* Name = Model->names + Model->name_bodyadr[i];
-                if (Name != nullptr && FString(UTF8_TO_TCHAR(Name)).EndsWith(TEXT("rov"), ESearchCase::IgnoreCase))
-                {
+                if (Name != nullptr && FString(UTF8_TO_TCHAR(Name)).EndsWith(TEXT("rov"), ESearchCase::IgnoreCase)) {
                     RovBodyId = i;
                     break;
                 }
@@ -634,8 +577,7 @@ void USensorFusionSubsystem::EmitUnifiedSample(const FUnifiedSample& S)
 
     char Extra[256];
     Extra[0] = '\0';
-    if (S.ExtraCount > 0)
-    {
+    if (S.ExtraCount > 0) {
         int32 Off = 0;
         Off += FCStringAnsi::Snprintf(Extra + Off, sizeof(Extra) - Off, ",\"extra\":[");
         for (int32 i = 0; i < S.ExtraCount && i < 6; ++i)
@@ -648,14 +590,24 @@ void USensorFusionSubsystem::EmitUnifiedSample(const FUnifiedSample& S)
     const double WallEpoch = (double)msr::airlib::Utils::getTimeSinceEpochNanos() / 1e9;
 
     char Line[1200];
-    const int32 N = FCStringAnsi::Snprintf(Line, sizeof(Line),
-        "{\"frame\":%llu,\"t_sim\":%.6f,\"t_wall\":%.6f,\"domain\":%d,\"sensor_type\":%d,"
-        "\"source_time\":%.6f,\"pos\":[%.4f,%.4f,%.4f],"
-        "\"rot\":[%.3f,%.3f,%.3f],\"value\":%.4f,\"valid\":%s%s}\n",
-        (unsigned long long)S.Frame, S.TSim, WallEpoch, S.Domain, (int32)S.SensorType,
-        S.SourceTime, S.PosX, S.PosY, S.PosZ,
-        S.Roll, S.Pitch, S.Yaw, S.Value,
-        S.Valid ? "true" : "false", Extra);
+    const int32 N = FCStringAnsi::Snprintf(Line, sizeof(Line), "{\"frame\":%llu,\"t_sim\":%.6f,\"t_wall\":%.6f,\"domain\":%d,\"sensor_type\":%d,"
+                                                               "\"source_time\":%.6f,\"pos\":[%.4f,%.4f,%.4f],"
+                                                               "\"rot\":[%.3f,%.3f,%.3f],\"value\":%.4f,\"valid\":%s%s}\n",
+                                           (unsigned long long)S.Frame,
+                                           S.TSim,
+                                           WallEpoch,
+                                           S.Domain,
+                                           (int32)S.SensorType,
+                                           S.SourceTime,
+                                           S.PosX,
+                                           S.PosY,
+                                           S.PosZ,
+                                           S.Roll,
+                                           S.Pitch,
+                                           S.Yaw,
+                                           S.Value,
+                                           S.Valid ? "true" : "false",
+                                           Extra);
     if (N <= 0)
         return;
     if (SampleFile != nullptr)
@@ -667,20 +619,17 @@ void USensorFusionSubsystem::InitZmqOutlet()
 {
     if (ZmqSock != nullptr)
         return;
-    if (!bZmqEnabled)
-    {
+    if (!bZmqEnabled) {
         UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: ZMQ outlet disabled by settings (ZmqEnabled=false)"));
         return;
     }
     ZmqCtx = zmq_ctx_new();
-    if (ZmqCtx == nullptr)
-    {
+    if (ZmqCtx == nullptr) {
         UE_LOG(LogTemp, Warning, TEXT("SensorFusionSubsystem: ZMQ context failed (errno=%d); outlet disabled"), zmq_errno());
         return;
     }
     ZmqSock = zmq_socket(ZmqCtx, ZMQ_PUB);
-    if (ZmqSock == nullptr)
-    {
+    if (ZmqSock == nullptr) {
         UE_LOG(LogTemp, Warning, TEXT("SensorFusionSubsystem: ZMQ PUB socket failed (errno=%d); outlet disabled"), zmq_errno());
         zmq_ctx_term(ZmqCtx);
         ZmqCtx = nullptr;
@@ -691,10 +640,8 @@ void USensorFusionSubsystem::InitZmqOutlet()
     int SndHwm = 2000;
     zmq_setsockopt(ZmqSock, ZMQ_SNDHWM, &SndHwm, sizeof(SndHwm));
     const FString Endpoint = FString::Printf(TEXT("tcp://*:%d"), ZmqPort);
-    if (zmq_bind(ZmqSock, TCHAR_TO_UTF8(*Endpoint)) != 0)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("SensorFusionSubsystem: ZMQ bind %s failed (errno=%d); outlet disabled"),
-            *Endpoint, zmq_errno());
+    if (zmq_bind(ZmqSock, TCHAR_TO_UTF8(*Endpoint)) != 0) {
+        UE_LOG(LogTemp, Warning, TEXT("SensorFusionSubsystem: ZMQ bind %s failed (errno=%d); outlet disabled"), *Endpoint, zmq_errno());
         zmq_close(ZmqSock);
         ZmqSock = nullptr;
         zmq_ctx_term(ZmqCtx);
@@ -706,20 +653,16 @@ void USensorFusionSubsystem::InitZmqOutlet()
 
 void USensorFusionSubsystem::ShutdownZmqOutlet()
 {
-    if (ZmqSock != nullptr)
-    {
+    if (ZmqSock != nullptr) {
         zmq_close(ZmqSock);
         ZmqSock = nullptr;
     }
-    if (ZmqCtx != nullptr)
-    {
+    if (ZmqCtx != nullptr) {
         zmq_ctx_term(ZmqCtx);
         ZmqCtx = nullptr;
     }
-    if (ZmqSent > 0 || ZmqDropped > 0)
-    {
-        UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: ZMQ outlet closed (sent=%lld dropped=%lld)"),
-            (long long)ZmqSent, (long long)ZmqDropped);
+    if (ZmqSent > 0 || ZmqDropped > 0) {
+        UE_LOG(LogTemp, Log, TEXT("SensorFusionSubsystem: ZMQ outlet closed (sent=%lld dropped=%lld)"), (long long)ZmqSent, (long long)ZmqDropped);
     }
 }
 
@@ -743,8 +686,7 @@ void USensorFusionSubsystem::EnsureVehicleApis()
     if (World == nullptr)
         return;
 
-    for (TActorIterator<ASimModeBase> It(World); It; ++It)
-    {
+    for (TActorIterator<ASimModeBase> It(World); It; ++It) {
         ASimModeBase* SimMode = *It;
         if (SimMode == nullptr)
             continue;
@@ -752,21 +694,24 @@ void USensorFusionSubsystem::EnsureVehicleApis()
         if (Prov == nullptr)
             continue;
         const auto& VehMap = Prov->getVehicleApis().getMap();
-        for (const auto& Pair : VehMap)
-        {
+        for (const auto& Pair : VehMap) {
             const std::string& Name = Pair.first;
             if (Name.empty())
                 continue;
             msr::airlib::VehicleApiBase* VApi = Pair.second;
             msr::airlib::VehicleSimApiBase* VSim = Prov->getVehicleSimApi(Name);
             const bool bIsRov = (Name.find("ov") != std::string::npos); // "Rov..." / "ROV..."
-            if (bIsRov)
-            {
-                if (RovApi == nullptr) { RovApi = VApi; RovSimApi = VSim; }
+            if (bIsRov) {
+                if (RovApi == nullptr) {
+                    RovApi = VApi;
+                    RovSimApi = VSim;
+                }
             }
-            else
-            {
-                if (DroneApi == nullptr) { DroneApi = VApi; DroneSimApi = VSim; }
+            else {
+                if (DroneApi == nullptr) {
+                    DroneApi = VApi;
+                    DroneSimApi = VSim;
+                }
             }
         }
     }
@@ -788,11 +733,9 @@ void USensorFusionSubsystem::CollectCarlaSamples(uint64 Frame, double TSim, doub
 
     // First Carla vehicle actor (spawned by the session script) = Carla ground truth.
     FCarlaActor* Vehicle = nullptr;
-    for (const auto& Pair : Episode->GetActorRegistry())
-    {
+    for (const auto& Pair : Episode->GetActorRegistry()) {
         FCarlaActor* A = Pair.Value.Get();
-        if (A != nullptr && A->GetActorType() == FCarlaActor::ActorType::Vehicle)
-        {
+        if (A != nullptr && A->GetActorType() == FCarlaActor::ActorType::Vehicle) {
             Vehicle = A;
             break;
         }
@@ -811,9 +754,14 @@ void USensorFusionSubsystem::CollectCarlaSamples(uint64 Frame, double TSim, doub
     // ---- Carla vehicle ground truth (UE world, m / deg) ----
     {
         FUnifiedSample S;
-        S.Frame = Frame; S.TSim = TSim; S.Domain = 0; S.SensorType = Sensor_TruthPose;
+        S.Frame = Frame;
+        S.TSim = TSim;
+        S.Domain = 0;
+        S.SensorType = Sensor_TruthPose;
         S.SourceTime = SourceTime;
-        S.PosX = (float)(Loc.X / 100.0); S.PosY = (float)(Loc.Y / 100.0); S.PosZ = (float)(Loc.Z / 100.0);
+        S.PosX = (float)(Loc.X / 100.0);
+        S.PosY = (float)(Loc.Y / 100.0);
+        S.PosZ = (float)(Loc.Z / 100.0);
         QuatToRpyDeg(Xf.GetRotation(), S.Roll, S.Pitch, S.Yaw);
         S.Value = 0.f;
         S.Valid = true;
@@ -829,9 +777,14 @@ void USensorFusionSubsystem::CollectCarlaSamples(uint64 Frame, double TSim, doub
         carla::geom::Location CLocation((float)Loc.X, (float)Loc.Y, (float)Loc.Z);
         const carla::geom::GeoLocation Geo = Episode->GetGeoProjection().TransformToGeoLocation(CLocation);
         FUnifiedSample S;
-        S.Frame = Frame; S.TSim = TSim; S.Domain = 0; S.SensorType = Sensor_Gnss;
+        S.Frame = Frame;
+        S.TSim = TSim;
+        S.Domain = 0;
+        S.SensorType = Sensor_Gnss;
         S.SourceTime = SourceTime;
-        S.PosX = (float)(Loc.X / 100.0); S.PosY = (float)(Loc.Y / 100.0); S.PosZ = (float)(Loc.Z / 100.0);
+        S.PosX = (float)(Loc.X / 100.0);
+        S.PosY = (float)(Loc.Y / 100.0);
+        S.PosZ = (float)(Loc.Z / 100.0);
         S.Value = (float)Geo.altitude;
         S.Extra[0] = (float)Geo.latitude;
         S.Extra[1] = (float)Geo.longitude;
@@ -851,19 +804,22 @@ void USensorFusionSubsystem::CollectAirSimSamples(uint64 Frame, double TSim, dou
 
     // ---- Drone ground-truth pose: AirSim kinematics (local NED) -> UE via NedTransform ----
     VehicleSimApiBase* VSim = (VehicleSimApiBase*)DroneSimApi;
-    if (VSim != nullptr)
-    {
+    if (VSim != nullptr) {
         const Kinematics::State* K = VSim->getGroundTruthKinematics();
         const PawnSimApi* PS = static_cast<const PawnSimApi*>(VSim);
-        if (K != nullptr && PS != nullptr)
-        {
+        if (K != nullptr && PS != nullptr) {
             const NedTransform& Ned = PS->getNedTransform();
             const FVector P = Ned.fromLocalNed(K->pose.position); // UE cm
             const FQuat Q = Ned.fromNed(K->pose.orientation);
             FUnifiedSample S;
-            S.Frame = Frame; S.TSim = TSim; S.Domain = 1; S.SensorType = Sensor_TruthPose;
+            S.Frame = Frame;
+            S.TSim = TSim;
+            S.Domain = 1;
+            S.SensorType = Sensor_TruthPose;
             S.SourceTime = SourceTime;
-            S.PosX = (float)(P.X / 100.0); S.PosY = (float)(P.Y / 100.0); S.PosZ = (float)(P.Z / 100.0);
+            S.PosX = (float)(P.X / 100.0);
+            S.PosY = (float)(P.Y / 100.0);
+            S.PosZ = (float)(P.Z / 100.0);
             QuatToRpyDeg(Q, S.Roll, S.Pitch, S.Yaw);
             // Raw local-NED position kept in extra (double-computation check of the
             // NedTransform conversion: UE = f(NED) must be a constant offset + axis flip).
@@ -881,11 +837,13 @@ void USensorFusionSubsystem::CollectAirSimSamples(uint64 Frame, double TSim, dou
         return;
 
     // ---- Drone sensors (exception-isolated per sensor) ----
-    try
-    {
+    try {
         const ImuBase::Output& Imu = VApi->getImuData("imu");
         FUnifiedSample S;
-        S.Frame = Frame; S.TSim = TSim; S.Domain = 1; S.SensorType = Sensor_Imu;
+        S.Frame = Frame;
+        S.TSim = TSim;
+        S.Domain = 1;
+        S.SensorType = Sensor_Imu;
         S.SourceTime = SourceTime;
         S.Extra[0] = (float)Imu.linear_acceleration.x();
         S.Extra[1] = (float)Imu.linear_acceleration.y();
@@ -898,13 +856,16 @@ void USensorFusionSubsystem::CollectAirSimSamples(uint64 Frame, double TSim, dou
         S.Valid = true;
         EmitUnifiedSample(S);
     }
-    catch (...) {}
+    catch (...) {
+    }
 
-    try
-    {
+    try {
         const GpsBase::Output& Gps = VApi->getGpsData("gps");
         FUnifiedSample S;
-        S.Frame = Frame; S.TSim = TSim; S.Domain = 1; S.SensorType = Sensor_Gps;
+        S.Frame = Frame;
+        S.TSim = TSim;
+        S.Domain = 1;
+        S.SensorType = Sensor_Gps;
         S.SourceTime = SourceTime;
         S.Value = (float)Gps.gnss.geo_point.altitude;
         S.Extra[0] = (float)Gps.gnss.geo_point.latitude;
@@ -917,13 +878,16 @@ void USensorFusionSubsystem::CollectAirSimSamples(uint64 Frame, double TSim, dou
         S.Valid = Gps.is_valid;
         EmitUnifiedSample(S);
     }
-    catch (...) {}
+    catch (...) {
+    }
 
-    try
-    {
+    try {
         const BarometerBase::Output& Baro = VApi->getBarometerData("barometer");
         FUnifiedSample S;
-        S.Frame = Frame; S.TSim = TSim; S.Domain = 1; S.SensorType = Sensor_Barometer;
+        S.Frame = Frame;
+        S.TSim = TSim;
+        S.Domain = 1;
+        S.SensorType = Sensor_Barometer;
         S.SourceTime = SourceTime;
         S.Value = (float)Baro.altitude;
         S.Extra[0] = (float)Baro.altitude;
@@ -933,7 +897,8 @@ void USensorFusionSubsystem::CollectAirSimSamples(uint64 Frame, double TSim, dou
         S.Valid = true;
         EmitUnifiedSample(S);
     }
-    catch (...) {}
+    catch (...) {
+    }
 }
 
 void USensorFusionSubsystem::CollectMujocoSamples(uint64 Frame, double TSim, double SourceTime)
@@ -957,12 +922,9 @@ void USensorFusionSubsystem::CollectMujocoSamples(uint64 Frame, double TSim, dou
     float WaterSurfaceZ = -2.0f;
     {
         UWorld* World = GetWorld();
-        if (World != nullptr)
-        {
-            for (TActorIterator<AActor> It(World); It; ++It)
-            {
-                if (URovMuJoCoBridge* Bridge = It->FindComponentByClass<URovMuJoCoBridge>())
-                {
+        if (World != nullptr) {
+            for (TActorIterator<AActor> It(World); It; ++It) {
+                if (URovMuJoCoBridge* Bridge = It->FindComponentByClass<URovMuJoCoBridge>()) {
                     WorldOffset = Bridge->WorldOffset;
                     WaterSurfaceZ = Bridge->WaterSurfaceZ;
                     break;
@@ -976,9 +938,14 @@ void USensorFusionSubsystem::CollectMujocoSamples(uint64 Frame, double TSim, dou
     const FQuat Q = MjUtils::MjToUERotation(&Data->xquat[4 * B]);
     {
         FUnifiedSample S;
-        S.Frame = Frame; S.TSim = TSim; S.Domain = 2; S.SensorType = Sensor_TruthPose;
+        S.Frame = Frame;
+        S.TSim = TSim;
+        S.Domain = 2;
+        S.SensorType = Sensor_TruthPose;
         S.SourceTime = SourceTime;
-        S.PosX = (float)(P.X / 100.0); S.PosY = (float)(P.Y / 100.0); S.PosZ = (float)(P.Z / 100.0);
+        S.PosX = (float)(P.X / 100.0);
+        S.PosY = (float)(P.Y / 100.0);
+        S.PosZ = (float)(P.Z / 100.0);
         QuatToRpyDeg(Q, S.Roll, S.Pitch, S.Yaw);
         S.Extra[0] = (float)Data->xpos[3 * B + 0];
         S.Extra[1] = (float)Data->xpos[3 * B + 1];
@@ -992,9 +959,14 @@ void USensorFusionSubsystem::CollectMujocoSamples(uint64 Frame, double TSim, dou
     {
         const float ZMeters = (float)Data->xpos[3 * B + 2]; // MuJoCo z (m, +up)
         FUnifiedSample S;
-        S.Frame = Frame; S.TSim = TSim; S.Domain = 2; S.SensorType = Sensor_Depth;
+        S.Frame = Frame;
+        S.TSim = TSim;
+        S.Domain = 2;
+        S.SensorType = Sensor_Depth;
         S.SourceTime = SourceTime;
-        S.PosX = (float)(P.X / 100.0); S.PosY = (float)(P.Y / 100.0); S.PosZ = (float)(P.Z / 100.0);
+        S.PosX = (float)(P.X / 100.0);
+        S.PosY = (float)(P.Y / 100.0);
+        S.PosZ = (float)(P.Z / 100.0);
         S.Value = WaterSurfaceZ - ZMeters; // meters below surface
         S.Extra[0] = ZMeters;
         S.Extra[1] = WaterSurfaceZ;
@@ -1016,19 +988,22 @@ void USensorFusionSubsystem::CollectRovSensorSamples(uint64 Frame, double TSim, 
     // separate kinematics object, ~zero); getPose() reads the pawn's actual UE
     // transform -> local NED, which is what API clients receive.
     VehicleSimApiBase* VSim = (VehicleSimApiBase*)RovSimApi;
-    if (VSim != nullptr)
-    {
+    if (VSim != nullptr) {
         const Pose P0 = VSim->getPose();
         const PawnSimApi* PS = static_cast<const PawnSimApi*>(VSim);
-        if (PS != nullptr)
-        {
+        if (PS != nullptr) {
             const NedTransform& Ned = PS->getNedTransform();
             const FVector P = Ned.fromLocalNed(P0.position);
             const FQuat Q = Ned.fromNed(P0.orientation);
             FUnifiedSample S;
-            S.Frame = Frame; S.TSim = TSim; S.Domain = 1; S.SensorType = Sensor_RovPose;
+            S.Frame = Frame;
+            S.TSim = TSim;
+            S.Domain = 1;
+            S.SensorType = Sensor_RovPose;
             S.SourceTime = SourceTime;
-            S.PosX = (float)(P.X / 100.0); S.PosY = (float)(P.Y / 100.0); S.PosZ = (float)(P.Z / 100.0);
+            S.PosX = (float)(P.X / 100.0);
+            S.PosY = (float)(P.Y / 100.0);
+            S.PosZ = (float)(P.Z / 100.0);
             QuatToRpyDeg(Q, S.Roll, S.Pitch, S.Yaw);
             S.Extra[0] = (float)P0.position.x();
             S.Extra[1] = (float)P0.position.y();
@@ -1043,11 +1018,13 @@ void USensorFusionSubsystem::CollectRovSensorSamples(uint64 Frame, double TSim, 
     if (VApi == nullptr)
         return;
 
-    try
-    {
+    try {
         const ImuBase::Output& Imu = VApi->getImuData("imu");
         FUnifiedSample S;
-        S.Frame = Frame; S.TSim = TSim; S.Domain = 2; S.SensorType = Sensor_Imu;
+        S.Frame = Frame;
+        S.TSim = TSim;
+        S.Domain = 2;
+        S.SensorType = Sensor_Imu;
         S.SourceTime = SourceTime;
         S.Extra[0] = (float)Imu.linear_acceleration.x();
         S.Extra[1] = (float)Imu.linear_acceleration.y();
@@ -1060,13 +1037,16 @@ void USensorFusionSubsystem::CollectRovSensorSamples(uint64 Frame, double TSim, 
         S.Valid = true;
         EmitUnifiedSample(S);
     }
-    catch (...) {}
+    catch (...) {
+    }
 
-    try
-    {
+    try {
         const BarometerBase::Output& Baro = VApi->getBarometerData("barometer");
         FUnifiedSample S;
-        S.Frame = Frame; S.TSim = TSim; S.Domain = 2; S.SensorType = Sensor_Barometer;
+        S.Frame = Frame;
+        S.TSim = TSim;
+        S.Domain = 2;
+        S.SensorType = Sensor_Barometer;
         S.SourceTime = SourceTime;
         S.Value = (float)Baro.altitude;
         S.Extra[0] = (float)Baro.altitude;
@@ -1076,13 +1056,16 @@ void USensorFusionSubsystem::CollectRovSensorSamples(uint64 Frame, double TSim, 
         S.Valid = true;
         EmitUnifiedSample(S);
     }
-    catch (...) {}
+    catch (...) {
+    }
 
-    try
-    {
+    try {
         const DistanceSensorData& Dist = VApi->getDistanceSensorData("downward_sonar");
         FUnifiedSample S;
-        S.Frame = Frame; S.TSim = TSim; S.Domain = 2; S.SensorType = Sensor_Distance;
+        S.Frame = Frame;
+        S.TSim = TSim;
+        S.Domain = 2;
+        S.SensorType = Sensor_Distance;
         S.SourceTime = SourceTime;
         S.Value = (float)Dist.distance;
         S.Extra[0] = (float)Dist.distance;
@@ -1092,7 +1075,8 @@ void USensorFusionSubsystem::CollectRovSensorSamples(uint64 Frame, double TSim, 
         S.Valid = true;
         EmitUnifiedSample(S);
     }
-    catch (...) {}
+    catch (...) {
+    }
 }
 
 void USensorFusionSubsystem::WriteCsvHeader()
@@ -1114,16 +1098,7 @@ void USensorFusionSubsystem::WriteCsvLine(
 
     char Buf[512];
     int32 N = FCStringAnsi::Snprintf(
-        Buf, sizeof(Buf),
-        "%llu,%.6f,%.6f,%.9f,%.6f,%.3f,%.3f,%.3f,%.3f,%.6f\n",
-        (unsigned long long)Frame,
-        TSim,
-        CarlaTime,
-        AirSimTime,
-        MujocoTime,
-        RovX, RovY, RovZ,
-        FakeValue,
-        WallS);
+        Buf, sizeof(Buf), "%llu,%.6f,%.6f,%.9f,%.6f,%.3f,%.3f,%.3f,%.3f,%.6f\n", (unsigned long long)Frame, TSim, CarlaTime, AirSimTime, MujocoTime, RovX, RovY, RovZ, FakeValue, WallS);
     if (N > 0)
         LogFile->Serialize((void*)Buf, (int64)N);
 }
@@ -1135,16 +1110,14 @@ bool USensorFusionSubsystem::RegisterSensor(
         return false;
     // Exception isolation: registration must never disturb existing streams.
     // Duplicate names are rejected (keep registry deterministic).
-    if (RegisteredSensorNames.Contains(SensorName))
-    {
+    if (RegisteredSensorNames.Contains(SensorName)) {
         UE_LOG(LogTemp, Warning, TEXT("SensorFusion: sensor '%s' already registered"), *SensorName);
         return false;
     }
     RegisteredSensorNames.Add(SensorName);
     RegisteredSensorDomains.Add(Domain);
     RegisteredSensorTypes.Add(Type);
-    UE_LOG(LogTemp, Log, TEXT("SensorFusion: sensor '%s' registered (domain=%d type=%d)"),
-        *SensorName, Domain, (int32)Type);
+    UE_LOG(LogTemp, Log, TEXT("SensorFusion: sensor '%s' registered (domain=%d type=%d)"), *SensorName, Domain, (int32)Type);
     return true;
 }
 
@@ -1172,7 +1145,6 @@ bool USensorFusionSubsystem::RegisterSensorInstance(
     E.Type = Type;
     E.Sensor = Sensor;
     GPluginSensors.Add(E);
-    UE_LOG(LogTemp, Log, TEXT("SensorFusion: plug-in sensor '%s' attached (domain=%d type=%d)"),
-        *SensorName, Domain, (int32)Type);
+    UE_LOG(LogTemp, Log, TEXT("SensorFusion: plug-in sensor '%s' attached (domain=%d type=%d)"), *SensorName, Domain, (int32)Type);
     return true;
 }

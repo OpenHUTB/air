@@ -1,5 +1,5 @@
 // SensorFusionSubsystem.h — unified time-base foundation (Milestone 2 Round 1)
-// 
+//
 // UWorldSubsystem that:
 //   1. Maintains a global simulation clock: frame number (aligned with Carla's
 //      FCarlaEngine::FrameCounter when available) + T_sim (accumulated per frame,
@@ -70,20 +70,20 @@ public:
     enum ESensorType : int32
     {
         // Domain-level sample types (Round 1 CSV columns)
-        Sensor_Carla   = 0,  // Carla domain time sample (domain marker)
-        Sensor_AirSim  = 1,  // AirSim domain time sample
-        Sensor_MuJoCo  = 2,  // MuJoCo/URLab domain time sample
-        Sensor_RovPose = 3,  // ROV pose from MuJoCo (x,y,z in UE world meters)
+        Sensor_Carla = 0, // Carla domain time sample (domain marker)
+        Sensor_AirSim = 1, // AirSim domain time sample
+        Sensor_MuJoCo = 2, // MuJoCo/URLab domain time sample
+        Sensor_RovPose = 3, // ROV pose from MuJoCo (x,y,z in UE world meters)
 
         // Round 3: per-sensor sample kinds (domain carried separately in Domain)
-        Sensor_TruthPose    = 10, // ground-truth pose (UE world, m/deg)
-        Sensor_Imu          = 11, // IMU (accel/gyro/orientation)
-        Sensor_Gps          = 12, // GPS (lat/lon/alt + velocity)
-        Sensor_Barometer    = 13, // barometer (altitude/pressure)
+        Sensor_TruthPose = 10, // ground-truth pose (UE world, m/deg)
+        Sensor_Imu = 11, // IMU (accel/gyro/orientation)
+        Sensor_Gps = 12, // GPS (lat/lon/alt + velocity)
+        Sensor_Barometer = 13, // barometer (altitude/pressure)
         Sensor_Magnetometer = 14, // magnetometer
-        Sensor_Distance     = 15, // distance / sonar sensor
-        Sensor_Gnss         = 16, // Carla GNSS (lat/lon/alt)
-        Sensor_Depth        = 17, // local depth below water surface (local C++ sensor)
+        Sensor_Distance = 15, // distance / sonar sensor
+        Sensor_Gnss = 16, // Carla GNSS (lat/lon/alt)
+        Sensor_Depth = 17, // local depth below water surface (local C++ sensor)
 
         // Generic placeholder sensor types (Round 2 "socket"; real sensors later)
         Sensor_Generic = 100,
@@ -91,19 +91,19 @@ public:
         // Reserved expansion slots (U5): values must not collide with the above.
         Sensor_Reserved_DownwardSonar = 200, // reserved: down-looking sonar / USS
         Sensor_Reserved_WaterPressure = 201, // reserved: water pressure/depth
-        Sensor_Reserved_OpticalModem  = 202, // reserved: optical modem (cross-domain link)
-        Sensor_Reserved_USBL          = 203, // reserved: ultra-short baseline
-        Sensor_Reserved_Count         = 204  // sentinel (reserved range end)
+        Sensor_Reserved_OpticalModem = 202, // reserved: optical modem (cross-domain link)
+        Sensor_Reserved_USBL = 203, // reserved: ultra-short baseline
+        Sensor_Reserved_Count = 204 // sentinel (reserved range end)
     };
 
     // Unified sample: the uniform "socket" payload every registered sensor emits.
     struct FUnifiedSample
     {
-        uint64 Frame = 0;                 // global frame number
-        double TSim = 0.0;                // global simulation seconds (T_sim)
-        int32  Domain = 0;                // domain id (0=Carla,1=AirSim,2=MuJoCo,3=HoloOcean)
+        uint64 Frame = 0; // global frame number
+        double TSim = 0.0; // global simulation seconds (T_sim)
+        int32 Domain = 0; // domain id (0=Carla,1=AirSim,2=MuJoCo,3=HoloOcean)
         ESensorType SensorType = Sensor_Generic; // sensor type (see enum)
-        double SourceTime = 0.0;          // domain-internal original time (s)
+        double SourceTime = 0.0; // domain-internal original time (s)
         // Vehicle pose in UE world coordinates (meters / degrees)
         float PosX = 0.f, PosY = 0.f, PosZ = 0.f;
         float Roll = 0.f, Pitch = 0.f, Yaw = 0.f;
@@ -112,7 +112,7 @@ public:
         float Value = 0.f;
         float Extra[6] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
         int32 ExtraCount = 0;
-        bool  Valid = false;
+        bool Valid = false;
     };
 
     // Register a sensor; returns false on failure (registration must never
@@ -147,8 +147,8 @@ private:
     // per-domain "latest value" summary kept per frame.
     struct FDomainSample
     {
-        double SourceTime = 0.0;   // converted to seconds
-        bool   Valid = false;
+        double SourceTime = 0.0; // converted to seconds
+        bool Valid = false;
     };
 
     FDomainSample SampleCarla();
@@ -182,28 +182,28 @@ private:
     FArchive* SampleFile = nullptr; // UnifiedSample JSONL stream (Round 2 socket)
 
     bool bEnableAttempted = false; // one-time lazy enable attempt
-    int32 RovBodyId = -1;          // cached MuJoCo body id for the ROV (suffix "rov")
+    int32 RovBodyId = -1; // cached MuJoCo body id for the ROV (suffix "rov")
     // self-counter used only when Carla's FrameCounter is unavailable
     uint64 SelfFrame = 0;
 
     // ---- Round 2 "socket" state ----
     // Registered sensors (name -> category used for CSV extra column).
     TArray<FString> RegisteredSensorNames;
-    TArray<int32>   RegisteredSensorDomains;
+    TArray<int32> RegisteredSensorDomains;
     TArray<ESensorType> RegisteredSensorTypes;
     // Fake sensor output value (advances by a known pattern each frame).
     float FakeSensorValue = 0.f;
-    bool  bFakeSensorRegistered = false;
+    bool bFakeSensorRegistered = false;
 
     // ---- Round 3 (clock takeover) state ----
-    bool bClockTakeover = true;        // settings SensorFusion.ClockTakeover (default true)
+    bool bClockTakeover = true; // settings SensorFusion.ClockTakeover (default true)
     bool bClockTakeoverActive = false; // AirSim clock takeover installed
-    bool bMjTakeoverActive = false;    // MuJoCo timestep takeover installed
-    double AirClockBaseNanos = 0.0;    // AirSim clock nowNanos() at takeover
-    double AirClockSimAtTakeover = 0.0;// SimTime at takeover
-    double PrevMjTimestep = 0.0;       // MuJoCo model timestep before takeover (restore)
-    double MjAnchorTime = 0.0;         // MuJoCo Data->time at last rate-adjust anchor
-    double MjAnchorT = 0.0;            // T_sim at last rate-adjust anchor
+    bool bMjTakeoverActive = false; // MuJoCo timestep takeover installed
+    double AirClockBaseNanos = 0.0; // AirSim clock nowNanos() at takeover
+    double AirClockSimAtTakeover = 0.0; // SimTime at takeover
+    double PrevMjTimestep = 0.0; // MuJoCo model timestep before takeover (restore)
+    double MjAnchorTime = 0.0; // MuJoCo Data->time at last rate-adjust anchor
+    double MjAnchorT = 0.0; // T_sim at last rate-adjust anchor
 
     // ---- Round 3 (four-domain collectors) state ----
     // Settings SensorFusion.Collect{Carla,AirSim,Mujoco} (default true) — used for
@@ -211,20 +211,20 @@ private:
     bool bCollectCarla = true;
     bool bCollectAirSim = true;
     bool bCollectMujoco = true;
-    bool bHoloOceanLogged = false;     // blocker reported once
+    bool bHoloOceanLogged = false; // blocker reported once
     // Cached AirSim vehicle API pointers (opaque here; typed in the .cpp).
-    void* DroneApi = nullptr;          // msr::airlib::VehicleApiBase* (drone)
-    void* RovApi = nullptr;            // msr::airlib::VehicleApiBase* (ROV)
-    void* DroneSimApi = nullptr;       // msr::airlib::VehicleSimApiBase*
-    void* RovSimApi = nullptr;         // msr::airlib::VehicleSimApiBase*
+    void* DroneApi = nullptr; // msr::airlib::VehicleApiBase* (drone)
+    void* RovApi = nullptr; // msr::airlib::VehicleApiBase* (ROV)
+    void* DroneSimApi = nullptr; // msr::airlib::VehicleSimApiBase*
+    void* RovSimApi = nullptr; // msr::airlib::VehicleSimApiBase*
 
     // ---- Round 4 (ZMQ unified outlet) state ----
-    bool bZmqEnabled = true;           // settings SensorFusion.ZmqEnabled (default true)
-    int32 ZmqPort = 5560;              // settings SensorFusion.ZmqPort (default 5560)
-    void* ZmqCtx = nullptr;            // zmq_ctx_t*
-    void* ZmqSock = nullptr;           // zmq_socket (ZMQ_PUB)
-    int64 ZmqSent = 0;                 // messages sent OK
-    int64 ZmqDropped = 0;              // send failures (ZMQ_DONTWAIT -> EAGAIN etc.)
+    bool bZmqEnabled = true; // settings SensorFusion.ZmqEnabled (default true)
+    int32 ZmqPort = 5560; // settings SensorFusion.ZmqPort (default 5560)
+    void* ZmqCtx = nullptr; // zmq_ctx_t*
+    void* ZmqSock = nullptr; // zmq_socket (ZMQ_PUB)
+    int64 ZmqSent = 0; // messages sent OK
+    int64 ZmqDropped = 0; // send failures (ZMQ_DONTWAIT -> EAGAIN etc.)
     bool bZmqInitLogged = false;
     void InitZmqOutlet();
     void ShutdownZmqOutlet();

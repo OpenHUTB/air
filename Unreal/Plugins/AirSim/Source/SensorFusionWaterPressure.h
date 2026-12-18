@@ -37,17 +37,13 @@ public:
             return false;
 
         // Resolve the ROV body by name suffix "rov" (same convention as the bridge).
-        if (RovBodyId < 0 || RovBodyId >= Model->nbody)
-        {
+        if (RovBodyId < 0 || RovBodyId >= Model->nbody) {
             RovBodyId = 0;
-            if (Model->names != nullptr && Model->name_bodyadr != nullptr)
-            {
-                for (int32 i = 0; i < Model->nbody; ++i)
-                {
+            if (Model->names != nullptr && Model->name_bodyadr != nullptr) {
+                for (int32 i = 0; i < Model->nbody; ++i) {
                     const char* Name = Model->names + Model->name_bodyadr[i];
                     if (Name != nullptr &&
-                        FString(UTF8_TO_TCHAR(Name)).EndsWith(TEXT("rov"), ESearchCase::IgnoreCase))
-                    {
+                        FString(UTF8_TO_TCHAR(Name)).EndsWith(TEXT("rov"), ESearchCase::IgnoreCase)) {
                         RovBodyId = i;
                         break;
                     }
@@ -56,19 +52,19 @@ public:
         }
         const int32 B = (RovBodyId >= 0 && RovBodyId < Model->nbody) ? RovBodyId : 0;
 
-        const double Z = (double)Data->xpos[3 * B + 2];            // MuJoCo z (m, +up)
-        const double Depth = (double)WaterSurfaceZ - Z;            // m below water surface
+        const double Z = (double)Data->xpos[3 * B + 2]; // MuJoCo z (m, +up)
+        const double Depth = (double)WaterSurfaceZ - Z; // m below water surface
         // Hydrostatic pressure (seawater): P = P_atm + rho * g * h
         const double Pressure = 101325.0 + 1025.0 * 9.80665 * Depth; // Pa
 
         Out.SourceTime = (double)Data->time;
-        Out.PosX = (float)Data->xpos[3 * B + 0];   // MuJoCo metres (context)
+        Out.PosX = (float)Data->xpos[3 * B + 0]; // MuJoCo metres (context)
         Out.PosY = (float)Data->xpos[3 * B + 1];
         Out.PosZ = (float)Z;
-        Out.Value = (float)Pressure;               // Pa
-        Out.Extra[0] = (float)Depth;               // m below surface
-        Out.Extra[1] = (float)Z;                   // MuJoCo z (m)
-        Out.Extra[2] = WaterSurfaceZ;              // surface z (m)
+        Out.Value = (float)Pressure; // Pa
+        Out.Extra[0] = (float)Depth; // m below surface
+        Out.Extra[1] = (float)Z; // MuJoCo z (m)
+        Out.Extra[2] = WaterSurfaceZ; // surface z (m)
         Out.ExtraCount = 3;
         Out.Valid = true;
         return true;
