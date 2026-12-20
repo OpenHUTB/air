@@ -46,7 +46,7 @@ public:
     virtual void setKinematics(const Kinematics::State& state, bool ignore_collision) override;
     virtual void pawnTick(float dt) override;
 
-    virtual void setPoseCustom(const Pose& pose, const vector<float>& tilt_angles, bool ignore_collision, bool spin_props) override;
+    virtual void setPoseCustom(const Pose& pose, const std::vector<float>& tilt_angles, bool ignore_collision, bool spin_props) override;
     virtual void updateRotors();
 
     msr::airlib::RovApiBase* getVehicleApi() const
@@ -83,7 +83,7 @@ private:
     std::vector<RotorTiltableInfo> rotor_infos_;
 
     //show info on collision response from physics engine
-    CollisionResponse collision_response;
+    msr::airlib::CollisionResponse collision_response;
 
     RovPawnEvents* pawn_events_;
 
@@ -103,5 +103,5 @@ private:
 
     Pose last_phys_pose_; //for trace lines showing vehicle path
     std::vector<std::string> vehicle_api_messages_;
-    RotorTiltableStates rotor_states_;
+    msr::airlib::RotorTiltableStates rotor_states_;
 };

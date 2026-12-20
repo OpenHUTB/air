@@ -130,6 +130,14 @@ public:
     // every frame so it can be verified to appear in the unified log stream.
     bool RegisterFakeSensor(const FString& SensorName);
 
+    // ---- M3-R2: minimal wiring for the comms bus (5560 unified outlet) ----
+    // Publish an already-serialized JSON record (no trailing newline) on the ZMQ
+    // unified outlet (5560). Does not touch the CSV/sample stream.
+    bool PublishUnifiedRecord(const char* Data, int32 Len);
+    // New 5560 subscribers observed via XPUB subscription messages since the last
+    // call (counter is reset). Used for last-value recovery of late subscribers.
+    int32 ConsumeNewZmqSubscribers();
+
 private:
     // One-time enable: reads the "SensorFusion" settings block and, if Enabled,
     // applies fixed step, opens the log, and returns true. Called lazily on the
@@ -222,13 +230,15 @@ private:
     bool bZmqEnabled = true; // settings SensorFusion.ZmqEnabled (default true)
     int32 ZmqPort = 5560; // settings SensorFusion.ZmqPort (default 5560)
     void* ZmqCtx = nullptr; // zmq_ctx_t*
-    void* ZmqSock = nullptr; // zmq_socket (ZMQ_PUB)
+    void* ZmqSock = nullptr; // zmq_socket (ZMQ_XPUB since M3-R2; was ZMQ_PUB)
     int64 ZmqSent = 0; // messages sent OK
     int64 ZmqDropped = 0; // send failures (ZMQ_DONTWAIT -> EAGAIN etc.)
+    int64 ZmqNewSubscribers = 0; // M3-R2: XPUB subscribe messages observed
     bool bZmqInitLogged = false;
     void InitZmqOutlet();
     void ShutdownZmqOutlet();
     void PublishZmq(const char* Data, int32 Len);
+    void DrainZmqSubscriptions(); // M3-R2: XPUB subscription drain (late 5560 subscribers)
 };
 
 // Round 4 (U5): plug-in sensor interface ("socket"). A new sensor implements

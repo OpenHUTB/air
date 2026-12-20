@@ -466,6 +466,9 @@ void USensorFusionSubsystem::OnWorldPostActorTick(UWorld* World, ELevelTick Tick
         bHoloOceanLogged = true;
         UE_LOG(LogTemp, Warning, TEXT("SensorFusionSubsystem: HoloOcean collector unavailable (plugin not enabled, no Content/scenario JSON); using local C++ depth sensor (domain 2) as alternative"));
     }
+
+    // M3-R2: drain XPUB subscription messages (late-subscriber detection for 5560)
+    DrainZmqSubscriptions();
 }
 
 bool USensorFusionSubsystem::TryGetCarlaFrameAndTime(uint64& OutFrame, double& OutElapsed)
@@ -628,7 +631,9 @@ void USensorFusionSubsystem::InitZmqOutlet()
         UE_LOG(LogTemp, Warning, TEXT("SensorFusionSubsystem: ZMQ context failed (errno=%d); outlet disabled"), zmq_errno());
         return;
     }
-    ZmqSock = zmq_socket(ZmqCtx, ZMQ_PUB);
+    // M3-R2: XPUB (wire-compatible with PUB) so subscription messages can be
+    // observed for late-subscriber last-value recovery.
+    ZmqSock = zmq_socket(ZmqCtx, ZMQ_XPUB);
     if (ZmqSock == nullptr) {
         UE_LOG(LogTemp, Warning, TEXT("SensorFusionSubsystem: ZMQ PUB socket failed (errno=%d); outlet disabled"), zmq_errno());
         zmq_ctx_term(ZmqCtx);
@@ -637,6 +642,8 @@ void USensorFusionSubsystem::InitZmqOutlet()
     }
     int Linger = 0;
     zmq_setsockopt(ZmqSock, ZMQ_LINGER, &Linger, sizeof(Linger));
+    int XpubVerbose = 1; // M3-R2: report every subscription (incl. duplicate topic)
+    zmq_setsockopt(ZmqSock, ZMQ_XPUB_VERBOSE, &XpubVerbose, sizeof(XpubVerbose));
     int SndHwm = 2000;
     zmq_setsockopt(ZmqSock, ZMQ_SNDHWM, &SndHwm, sizeof(SndHwm));
     const FString Endpoint = FString::Printf(TEXT("tcp://*:%d"), ZmqPort);
@@ -676,6 +683,37 @@ void USensorFusionSubsystem::PublishZmq(const char* Data, int32 Len)
         ++ZmqDropped;
     else
         ++ZmqSent;
+}
+
+// ---- M3-R2: minimal wiring for the comms bus (5560 unified outlet) ----
+void USensorFusionSubsystem::DrainZmqSubscriptions()
+{
+    if (ZmqSock == nullptr)
+        return;
+    char Buf[256];
+    for (;;) {
+        const int n = zmq_recv(ZmqSock, Buf, sizeof(Buf), ZMQ_DONTWAIT);
+        if (n <= 0)
+            break;
+        // XPUB subscription message: first byte 1 = subscribe, 0 = unsubscribe
+        if (Buf[0] == 1)
+            ++ZmqNewSubscribers;
+    }
+}
+
+bool USensorFusionSubsystem::PublishUnifiedRecord(const char* Data, int32 Len)
+{
+    if (ZmqSock == nullptr || Data == nullptr || Len <= 0)
+        return false;
+    PublishZmq(Data, Len);
+    return true;
+}
+
+int32 USensorFusionSubsystem::ConsumeNewZmqSubscribers()
+{
+    const int32 N = (int32)ZmqNewSubscribers;
+    ZmqNewSubscribers = 0;
+    return N;
 }
 
 void USensorFusionSubsystem::EnsureVehicleApis()
