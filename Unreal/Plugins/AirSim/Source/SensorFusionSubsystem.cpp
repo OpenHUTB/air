@@ -6,7 +6,7 @@
 
 #include "Engine/World.h"
 #include "Engine/Engine.h" // GEngine, bUseFixedFrameRate, FixedFrameRate
-#include "HAL/PlatformFileManager.h"
+#include "HAL/PlatformFilemanager.h"
 #include "HAL/FileManager.h"
 #include "Misc/Paths.h"
 #include "Misc/DateTime.h"
